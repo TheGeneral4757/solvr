@@ -348,7 +348,7 @@ C.add(parPerpLine(false))
 C.add(parPerpLine(true))
 
 C.add {
-  id = "siForm", group = G, name = "Slope-intercept form (y = mx + b)", example = "3x+6y=-30",
+  id = "siForm", group = G, name = "Slope-intercept form (y = mx + b)", example = "si 3x+6y=-30",
   form = { fields = { EQ }, build = function(v) return "slope-intercept " .. v.eq end },
   formula = { F_SI },
   teach = { spot = "You have a line in another form and need y = mx + b.", plan = { "Move the x term to the right side.", "Divide everything by the number in front of y." } },

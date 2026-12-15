@@ -162,10 +162,23 @@ local fixed = {
   { "12 is 15% of what", "80" },
   { "percent change 50 to 65", "30% increase" },
   { "interest 500 at 4% for 3 years", "I = 60, total = 560" },
+  { "slope 3x+6y=-30", "m = -1/2" },
 }
 for _, c in ipairs(fixed) do
   local r, _, e = run(c[1])
   ok(r and ans(r) == c[2], c[1] .. " -> " .. (r and ans(r) or ("no result: " .. tostring(e and (e.list and "pick list" or e) or ""))) .. " (want " .. c[2] .. ")")
+end
+
+-- every solver's example (shown in the guide) picks that solver and solves
+for _, sv in ipairs(C.solvers) do
+  ok(sv.example and sv.form and sv.formula and sv.teach, sv.id .. " has example, form, formula, teach")
+  local ex = sv.example and sv.example:gsub("%s%s+or%s%s+.*$", "")
+  if ex then
+    local ch = C.choose(I.read(ex))
+    ok(ch.auto == sv or (ch.list and ch.list[1] == sv), sv.id .. " example '" .. ex .. "' -> " .. (ch.auto and ch.auto.id or (ch.list and "pick list" or "nothing")))
+    local r, _, e = run(ex, sv.id)
+    ok(r, sv.id .. " example solves: " .. tostring(e))
+  end
 end
 
 -- ambiguous inputs must give a pick list

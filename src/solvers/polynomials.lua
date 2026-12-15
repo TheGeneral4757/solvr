@@ -86,7 +86,7 @@ local function synth(A, B, v, c)
 end
 
 C.add {
-  id = "polydiv", group = G, name = "Divide polynomials", example = "(x^3-2x+5)/(x-1)",
+  id = "polydiv", group = G, name = "Divide polynomials", example = "div (x^3-2x+5)/(x-1)",
   form = { fields = { { k = "a", label = "Divide", kind = "expr", hint = "like x^3-2x+5" }, { k = "b", label = "by", kind = "expr", hint = "like x-1" } },
     build = function(v) return "div (" .. v.a .. ")/(" .. v.b .. ")" end },
   formula = { "Divide, multiply, subtract, bring down. Repeat.", "Answer: quotient + remainder/divisor", "Synthetic division: only for x - c" },

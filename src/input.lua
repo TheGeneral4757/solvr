@@ -189,8 +189,9 @@ function M.read(raw)
   -- "solve for y" / "for h", slope values, then hint words
   s = s:gsub("solve%s+for%s+(%a)[^%a]", function(v) ctx.solvefor = v; ctx.hints.solve = true; return " ; " end)
   s = s:gsub("^%s*for%s+(%a)[^%a]", function(v) ctx.solvefor = v; ctx.hints.solve = true; return " ; " end)
-  s = s:gsub("slope%s+of%s+(" .. NUM .. "/?%d*)", function(v) ctx.slope = num(v); return " ; " end)
-  s = s:gsub("slope%s*[=:]?%s*(" .. NUM .. "/?%d*)(%s*,?)", function(v, after)
+  -- a slope value is a lone number: "slope 3x+6y=-30" is an equation, not slope 3
+  s = s:gsub("slope%s+of%s+(" .. NUM .. "/?%d*)%f[^%w%(%^%./]", function(v) ctx.slope = num(v); return " ; " end)
+  s = s:gsub("slope%s*[=:]?%s*(" .. NUM .. "/?%d*)%f[^%w%(%^%./](%s*,?)", function(v, after)
     if after:find(",") then return nil end -- "slope -2,-4 3,-9" is points, not a slope value
     ctx.slope = num(v)
     return " ; "
