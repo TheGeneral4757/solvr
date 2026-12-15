@@ -1,3 +1,5 @@
+> **Superseded.** This is the v1 spec. Solvr v2 is described in [README.md](README.md), [PLAN.md](PLAN.md) and [docs/](docs/).
+
 # Solver - TI-Nspire CX II CAS helper app (spec)
 
 Lua app, one document `Solver.tns`: page 1 Solver, page 2 normal Calculator.

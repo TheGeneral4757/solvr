@@ -601,7 +601,7 @@ local HELP = {
   result = { tip = "The answer is in the box. Press enter for the work.",
     keys = { { "enter", "show steps" }, { "1", "explain on/off" }, { "3", "formula card" }, { "4", "copy answer" }, { "5", "teach me" },
       { "6", "compare my answer" }, { "7", "graph" }, { "0", "edit and solve again" }, { "left/right", "other form or method" },
-      { "tab", "steps all at once / one at a time" }, { "( )", "other problems (when you typed several)" }, { "letters", "start a new problem" } } },
+      { "tab", "steps all at once / one at a time" }, { "8 / 2", "step back / forward (one at a time)" }, { "( )", "other problems (when you typed several)" }, { "letters", "start a new problem" } } },
   graph = { tip = "The graph fits the important points. Move around to see more.", keys = { { "arrows", "move" }, { "+ -", "zoom in / out" }, { "esc", "back" } } },
   teach = { tip = "A short lesson with your numbers.", keys = { { "enter right", "next page" }, { "left", "previous page" }, { "esc", "back" } } },
   compare = { tip = "Type the answer you got. Different forms of the same answer count as a match.", keys = { { "enter", "check" }, { "esc", "back" } } },
@@ -632,7 +632,7 @@ local function guide(gc)
     end
   end
   items[#items + 1] = { head = "Shortcut words" }
-  items[#items + 1] = { text = "slope line par perp std si int for ineq sys vtx disc cs qf fac exp simp div syn rat rad dom inv comp table" }
+  items[#items + 1] = { text = "slope line par perp std si int for ineq sys vtx disc cs qf fac exp(and) expo(nents) simp div syn classify rat excl rad dom inv comp table function consecutive mixture percent interest" }
   scrollText(gc, { "Help", "Guide" }, items)
 end
 
