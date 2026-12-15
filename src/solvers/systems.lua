@@ -245,4 +245,145 @@ C.add {
   end,
 }
 
+---------------------------------------------------------------- 3 equations, 3 letters
+local function vars3(ctx)
+  if #ctx.eqs ~= 3 or I.count(ctx) ~= 3 then return nil end
+  local set = {}
+  for _, e in ipairs(ctx.eqs) do
+    for _, v in ipairs(I.eqVars(e)) do set[v] = true end
+    if not I.linearIn(I.side0(e), I.eqVars(e)) then return nil end
+  end
+  local l = {}
+  for v in pairs(set) do l[#l + 1] = v end
+  if #l ~= 3 then return nil end
+  table.sort(l)
+  return l
+end
+-- Row {a, b, c, d}: a v1 + b v2 + c v3 = d
+local function rowOf(e, vars)
+  local p = I.side0(e)
+  local r = {}
+  for i, v in ipairs(vars) do r[i] = P.coef(p, { [v] = 1 }) end
+  r[4] = -P.coef(p, {})
+  return r
+end
+local function rowText(r, vars)
+  local p = P.const(0)
+  for i = 1, #vars do p = P.add(p, P.scale(P.var(vars[i]), r[i])) end
+  if P.isZero(p) then return "0 = " .. tostring(r[#vars + 1]) end
+  return fmt.poly(p) .. " = " .. tostring(r[#vars + 1])
+end
+local function combine(r1, m1, r2, m2)
+  local o = {}
+  for i = 1, #r1 do o[i] = r1[i] * m1 + r2[i] * m2 end
+  return o
+end
+local function lcmF(a, b)
+  a, b = F.abs(a), F.abs(b)
+  local n = a.n * b.n / F.gcd(a.n, b.n)
+  return F.new(n)
+end
+-- Eliminate column k between rows: returns new row, step text.
+local function elim(st, ra, ia, rb, ib, k, vars, tag)
+  local a, b = ra[k], rb[k]
+  local L = lcmF(a, b)
+  local ma, mb = L / a, -(L / b)
+  if F.neg(ma) then ma, mb = -ma, -mb end
+  local out = combine(ra, ma, rb, mb)
+  local function mt(m, i) return (F.isOne(m) and "" or (tostring(m) .. " * ")) .. "(" .. i .. ")" end
+  C.step(st, tag .. " = " .. mt(ma, ia) .. (F.neg(mb) and " - " or " + ") .. mt(F.abs(mb), ib), rowText(out, vars),
+    "Multiply so the " .. vars[k] .. " numbers are opposites, then add. " .. vars[k] .. " cancels.")
+  return out
+end
+
+C.add {
+  id = "system3", group = "Systems", name = "System of 3 equations", example = "x+y+z=6, 2x-y+z=3, x+2y-z=2",
+  form = { fields = { { k = "e1", label = "(1)", kind = "expr", hint = "like x+y+z=6" }, { k = "e2", label = "(2)", kind = "expr", hint = "like 2x-y+z=3" }, { k = "e3", label = "(3)", kind = "expr", hint = "like x+2y-z=2" } },
+    build = function(v) return v.e1 .. ", " .. v.e2 .. ", " .. v.e3 end },
+  formula = { "Pick one letter to get rid of", "Use two different pairs of equations", "Solve the 2-letter system, then back-substitute" },
+  teach = { spot = "Three equations with three letters (x, y, z).",
+    plan = { "Pick a letter to eliminate.", "Use (1) and (2) to get rid of it. Then (1) and (3).", "Now you have 2 equations with 2 letters: solve them.", "Put the two answers back into one of the first equations to find the third." },
+    warn = { "Eliminate the SAME letter from both pairs." } },
+  detect = function(ctx) if vars3(ctx) then return 100 end end,
+  solve = function(ctx)
+    local vars = vars3(ctx)
+    local st = C.steps()
+    local rows = {}
+    C.sec(st, "Line them up")
+    for i, e in ipairs(ctx.eqs) do
+      rows[i] = rowOf(e, vars)
+      C.step(st, "(" .. i .. ")", rowText(rows[i], vars))
+    end
+    -- eliminate the letter whose numbers are easiest (most 1s / -1s)
+    local best, bs = 1, -1
+    for k = 1, 3 do
+      local sc = 0
+      for i = 1, 3 do
+        if F.isZero(rows[i][k]) then sc = sc + 3 elseif F.abs(rows[i][k]) == F.new(1) then sc = sc + 2 end
+      end
+      if sc > bs then best, bs = k, sc end
+    end
+    local k = best
+    -- pick a pivot row with a nonzero coefficient in k
+    local piv
+    for i = 1, 3 do if not F.isZero(rows[i][k]) then piv = i break end end
+    if not piv then error("that letter isn't in any equation", 0) end
+    C.sec(st, "Eliminate " .. vars[k])
+    local others, newRows = {}, {}
+    for i = 1, 3 do if i ~= piv then others[#others + 1] = i end end
+    for j, i in ipairs(others) do
+      local tag = "(" .. (3 + j) .. ")"
+      if F.isZero(rows[i][k]) then
+        newRows[j] = rows[i]
+        C.step(st, tag .. " = (" .. i .. ")", rowText(rows[i], vars), "(" .. i .. ") has no " .. vars[k] .. " already.")
+      else
+        newRows[j] = elim(st, rows[piv], piv, rows[i], i, k, vars, tag)
+      end
+    end
+    -- 2x2 in the other two letters
+    local rest = {}
+    for c = 1, 3 do if c ~= k then rest[#rest + 1] = c end end
+    local function sub2(r) return { r[rest[1]], r[rest[2]], r[4] } end
+    local v2 = { vars[rest[1]], vars[rest[2]] }
+    local A, B = sub2(newRows[1]), sub2(newRows[2])
+    C.sec(st, "Solve (4) and (5)")
+    local det = A[1] * B[2] - A[2] * B[1]
+    if F.isZero(det) then
+      local consistent = F.isZero(A[1] * B[3] - A[3] * B[1]) and F.isZero(A[2] * B[3] - A[3] * B[2])
+      C.step(st, "The letters all cancel", consistent and "0 = 0" or "0 = a nonzero number", consistent and "Always true: the planes share a line." or "False: the planes don't all meet.")
+      return C.one("System of 3 equations", nil, consistent and "Infinitely many solutions" or "No solution", st)
+    end
+    local kk = F.isZero(A[1]) and 2 or (F.isZero(B[1]) and 2 or 1)
+    local E
+    if F.isZero(A[kk]) or F.isZero(B[kk]) then
+      E = F.isZero(A[kk]) and A or B
+    else
+      E = elim(st, A, 4, B, 5, kk, v2, "(6)")
+    end
+    local solveCol = kk == 1 and 2 or 1
+    local val2 = E[3] / E[solveCol]
+    C.step(st, "Divide", v2[solveCol] .. " = " .. tostring(val2), "Divide both sides by " .. tostring(E[solveCol]) .. ".").key = true
+    local Erow = F.isZero(A[kk]) and B or A
+    if F.isZero(Erow[kk]) then Erow = F.isZero(A[kk]) and A or B end
+    local val1 = (Erow[3] - Erow[solveCol] * val2) / Erow[kk]
+    C.step(st, "Back into " .. (Erow == A and "(4)" or "(5)"), v2[kk] .. " = " .. tostring(val1),
+      "Put " .. v2[solveCol] .. " = " .. tostring(val2) .. " in and solve for " .. v2[kk] .. ".").key = true
+    local vals = { [vars[rest[1]]] = kk == 1 and val1 or val2, [vars[rest[2]]] = kk == 1 and val2 or val1 }
+    C.sec(st, "Find " .. vars[k])
+    local pr = rows[piv]
+    local vk = (pr[4] - pr[rest[1]] * vals[vars[rest[1]]] - pr[rest[2]] * vals[vars[rest[2]]]) / pr[k]
+    vals[vars[k]] = vk
+    C.step(st, "Back into (" .. piv .. ")", vars[k] .. " = " .. tostring(vk), "Put both values into equation (" .. piv .. ") and solve for " .. vars[k] .. ".").key = true
+    C.sec(st, "Check")
+    for i, e in ipairs(ctx.eqs) do
+      local env = {}
+      for _, v in ipairs(vars) do env[v] = F.num(vals[v]) end
+      local good = math.abs(P.evalAt(e.L, env) - P.evalAt(e.R, env)) < 1e-9
+      C.step(st, "(" .. i .. ")", good and "works" or "doesn't work").check = good and "ok" or "bad"
+    end
+    local ans = "(" .. tostring(vals[vars[1]]) .. ", " .. tostring(vals[vars[2]]) .. ", " .. tostring(vals[vars[3]]) .. ")"
+    return C.one("System of 3 equations", vars[1] .. " = " .. tostring(vals[vars[1]]) .. ", " .. vars[2] .. " = " .. tostring(vals[vars[2]]) .. ", " .. vars[3] .. " = " .. tostring(vals[vars[3]]), ans, st)
+  end,
+}
+
 return true

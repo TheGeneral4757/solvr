@@ -142,6 +142,17 @@ local fixed = {
   { "4^x=8", "x = 3/2" },
   { "|2x-1|=x+4", "x = 5 or x = -1" },
   { "|x-1|=2x+5", "x = -4/3" },
+  { "|x-1|=x-1", "x \226\137\165 1" },
+  { "f(x)=2x^2-3x+1 f(-2)", "f(-2) = 15" },
+  { "f(x)=x^2+1 g(x)=2x-3 f(g(x))", "f(g(x)) = 4x^2 - 12x + 10" },
+  { "inverse f(x)=3x-2", "f^(-1)(x) = 1/3x + 2/3" },
+  { "table y=2x+1", "(-2, -3) (-1, -1) (0, 1) (1, 3) (2, 5)" },
+  { "domain f(x)=sqrt(x-3)+1", "Domain: x \226\137\165 3; Range: y \226\137\165 1" },
+  { "domain f(x)=3/(x+1)-2", "Domain: all real numbers, x \226\137\160 -1; Range: all real numbers, y \226\137\160 -2" },
+  { "function (1,2) (2,3) (1,4)", "Not a function" },
+  { "function y=3x+1", "Yes, it's a function" },
+  { "x+y+z=6, 2x-y+z=3, x+2y-z=2", "(1, 2, 3)" },
+  { "2x+3y-z=5, x-y+2z=3, 3x+2y+z=10", "No solution" },
 }
 for _, c in ipairs(fixed) do
   local r, _, e = run(c[1])
@@ -356,6 +367,47 @@ for _ = 1, 200 do
     local l, rr3 = P.evalAst(cx.aeqs[1].la, { x = x }), P.evalAst(cx.aeqs[1].ra, { x = x })
     ok(math.abs(l - rr3) <= 1e-6 * math.max(1, math.abs(l)), tx .. " -> " .. ans(rx))
   else ok(rx, tx .. " solved") end
+end
+
+---------------------------------------------------------------- random: functions
+for _ = 1, 200 do
+  local a, b, c, x = nz(-5, 5), rint(-9, 9), rint(-9, 9), rint(-6, 6)
+  local t = string.format("f(x)=%dx^2+%dx+%d f(%d)", a, b, c, x)
+  local r = run(t)
+  ok(r and ans(r) == string.format("f(%d) = %d", x, a * x * x + b * x + c), t .. " -> " .. (r and ans(r) or "?"))
+  local m, k = nz(-6, 6), rint(-9, 9)
+  local ti = string.format("inverse f(x)=%dx+%d", m, k)
+  local ri = run(ti)
+  ok(ri, ti .. " solved")
+  if ri then
+    local rhs = P.fromAst(P.parse(ans(ri):match("= (.*)$")))
+    for _, xx in ipairs({ -2, 0, 3 }) do ok(math.abs(P.evalAt(rhs, { x = m * xx + k }) - xx) < 1e-9, ti .. " -> " .. ans(ri)) end
+  end
+  local tc = string.format("f(x)=%dx^2+%d g(x)=%dx+%d f(g(x))", a, b, m, k)
+  local rc = run(tc)
+  ok(rc, tc .. " solved")
+  if rc then
+    local p = P.fromAst(P.parse(ans(rc):match("= (.*)$")))
+    for _, xx in ipairs({ -2, 1, 4 }) do local g = m * xx + k; ok(math.abs(P.evalAt(p, { x = xx }) - (a * g * g + b)) < 1e-9, tc .. " -> " .. ans(rc)) end
+  end
+end
+
+---------------------------------------------------------------- random: 3x3 systems
+for _ = 1, 300 do
+  local X, Y, Z = rint(-6, 6), rint(-6, 6), rint(-6, 6)
+  local eqs = {}
+  for i = 1, 3 do
+    local a, b, c = rint(-5, 5), rint(-5, 5), rint(-5, 5)
+    if a == 0 and b == 0 and c == 0 then a = 1 end
+    eqs[i] = string.format("%dx+%dy+%dz=%d", a, b, c, a * X + b * Y + c * Z)
+  end
+  local t = table.concat(eqs, ", ")
+  local r, ctx, e = run(t, "system3")
+  ok(r, t .. " solved: " .. tostring(e))
+  if r and ans(r):match("^%(") then
+    ok(ans(r) == string.format("(%d, %d, %d)", X, Y, Z), t .. " -> " .. ans(r))
+    for _, s2 in ipairs(r.variants[1].steps) do if s2.check == "bad" then ok(false, t .. " check failed") end end
+  end
 end
 
 ---------------------------------------------------------------- random: new solvers

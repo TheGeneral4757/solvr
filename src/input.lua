@@ -109,14 +109,14 @@ end
 
 -- f(x)=..., f(3), f(g(x)), a..b range. Fills ctx and returns what is left.
 local function functions(s, ctx)
-  local names = {}
-  for n in s:gmatch("(%a)%(%s*%a%s*%)%s*=") do names[n] = true end
-  if not next(names) then return s end
-  ctx.funcs, ctx.fnames = {}, {}
   s = s:gsub("(" .. NUM .. ")%s*%.%.%s*(" .. NUM .. ")", function(a, b)
     ctx.range = { num(a), num(b) }
     return " "
   end)
+  local names = {}
+  for n in s:gmatch("(%a)%(%s*%a%s*%)%s*=") do names[n] = true end
+  if not next(names) then return s end
+  ctx.funcs, ctx.fnames = {}, {}
   s = s:gsub("(%a)%(%s*(%a)%s*%(%s*%a%s*%)%s*%)", function(o, i)
     if names[o] and names[i] then ctx.comp = { o, i }; return " " end
   end)
