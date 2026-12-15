@@ -31,6 +31,13 @@ timer = { start = function() end, stop = function() end }
 on = {}
 math.evalStr = function(cmd) return "CAS(" .. cmd .. ")" end
 
+-- solver examples from the source modules (before the bundle defines its own)
+package.path = root .. "/src/?.lua;" .. package.path
+req = require
+for _, m in ipairs(dofile(root .. "/src/modules.lua").solvers) do require(m) end
+EXAMPLES = {}
+for _, sv in ipairs(require("core").solvers) do EXAMPLES[#EXAMPLES + 1] = (sv.example:gsub("%s%s+or%s%s+.*$", "")) end
+
 dofile(root .. "/dist/solvr.lua")
 on.construction()
 
@@ -116,14 +123,28 @@ key("tabKey"); typeText("2x+="); key("enterKey"); home()
 key("arrowKey", "down"); key("enterKey"); home()
 -- every group, every solver form opens and solves its example without crashing
 for gi = 0, 9 do
-  key("charIn", tostring(gi))
-  local scr = paint()
-  local n = 0
-  for _ in scr:gmatch("|") do n = n + 1 end
-  for si = 1, 12 do
-    key("arrowKey", "down")
+  for si = 1, 9 do
+    home()
+    key("charIn", tostring(gi))
+    key("charIn", tostring(si))
+    key("enterKey"); key("enterKey"); key("enterKey"); key("enterKey") -- empty boxes: error hint, no crash
+    key("escapeKey")
   end
-  home()
+end
+-- every solver's example through every screen
+for _, ex in ipairs(EXAMPLES) do
+  home(); key("tabKey"); typeText(ex)
+  local scr = key("enterKey")
+  if scr:find("What do you want", 1, true) then scr = key("enterKey") end
+  if not scr:find("enter steps", 1, true) then fails = fails + 1; print("NO RESULT for " .. ex .. ": " .. scr:sub(1, 200)) end
+  key("arrowKey", "right"); key("arrowKey", "left")
+  key("charIn", "3"); key("escapeKey")
+  key("charIn", "7"); key("arrowKey", "up"); key("charIn", "+"); key("escapeKey")
+  key("charIn", "5"); for _ = 1, 5 do key("enterKey") end
+  key("charIn", "6"); typeText("x=1"); key("enterKey"); key("escapeKey")
+  key("enterKey"); key("charIn", "1"); for _ = 1, 8 do key("arrowKey", "down") end
+  key("tabKey"); key("charIn", "2"); key("charIn", "2"); key("charIn", "8"); key("escapeKey")
+  key("charIn", "0"); key("enterKey")
 end
 -- menu: every solver on a problem it doesn't fit must not crash
 for _, g in ipairs(menu) do

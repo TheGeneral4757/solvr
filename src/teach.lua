@@ -67,7 +67,7 @@ local function warnings(res, v, solver)
     if l:find("Square root") then add("A square root gives two answers: positive and negative (the +- sign).") end
     if l:find("Distribute") and m:find("%-") then add("When you distribute a negative, every term inside changes sign.") end
     if s.check == "bad" then add("Always check answers in the original problem. Some answers don't work.") end
-    if s.warn then add(s.warn) end
+    if s.warn then add(type(s.warn) == "string" and s.warn or s.why) end
   end
   if solver and solver.teach and solver.teach.warn then for _, w in ipairs(solver.teach.warn) do add(w) end end
   if (v.answer or ""):find("%d/%d") then add("Leave fractions simplified unless the worksheet asks for decimals.") end
