@@ -116,6 +116,18 @@ local fixed = {
   { "|x+3|>=2", "x \226\137\164 -5 or x \226\137\165 -1" },
   { "|x|<-1", "No solution" },
   { "|x|>-2", "All real numbers" },
+  { "x^3-8", "(x - 2)(x^2 + 2x + 4)" },
+  { "8x^3+27", "(2x + 3)(4x^2 - 6x + 9)" },
+  { "x^6-64", "(x - 2)(x^2 + 2x + 4)(x + 2)(x^2 - 2x + 4)" },
+  { "div (x^3-2x+5)/(x-1)", "x^2 + x - 1 + 4/(x - 1)" },
+  { "div (6x^3+5x^2-2)/(2x^2-1)", "3x + 5/2 + (3x + 1/2)/(2x^2 - 1)" },
+  { "classify 3x^4-2x+1", "quartic trinomial" },
+  { "(x^2-9)/(x^2+5x+6)", "(x - 3)/(x + 2)" },
+  { "(x^2-4)/(x+3) * (x+3)/(x-2)", "x + 2" },
+  { "3/(x+2) + 5/(x-1)", "(8x + 7)/((x + 2)(x - 1))" },
+  { "excluded (x+1)/(x^2-4)", "x \226\137\160 -2, 2" },
+  { "3/(x-2)=5/(x+2)", "x = 8" },
+  { "x/(x-2)=2/(x-2)+5", "No solution (extraneous)" },
 }
 for _, c in ipairs(fixed) do
   local r, _, e = run(c[1])
@@ -231,6 +243,66 @@ for i = 1, 300 do
     local prod = rf.factors.g
     for _, q in ipairs(rf.factors.list) do prod = P.mul(prod, q) end
     ok(P.eq(prod, f), tf .. " -> " .. ans(rf))
+  end
+end
+
+---------------------------------------------------------------- random: polynomial division
+for _ = 1, 300 do
+  local a, b, c, d, k = nz(-5, 5), rint(-9, 9), rint(-9, 9), rint(-9, 9), rint(-6, 6)
+  local A = P.fromAst(P.parse(string.format("%dx^3+%dx^2+%dx+%d", a, b, c, d)))
+  local B = P.fromAst(P.parse(string.format("x+%d", k)))
+  local t = "div (" .. require("fmt").poly(A) .. ")/(" .. require("fmt").poly(B) .. ")"
+  local r = run(t)
+  ok(r and #r.variants == 2, t .. " solved")
+  if r then
+    for _, v in ipairs(r.variants) do
+      local got = v.answer
+      for _, x in ipairs({ -3.5, 0.5, 2.25 }) do
+        if math.abs(x + k) > 1e-9 then
+          local want = P.evalAt(A, { x = x }) / (x + k)
+          local e = P.evalAst(P.parse(got), { x = x })
+          ok(math.abs(e - want) < 1e-6, t .. " [" .. v.label .. "] -> " .. got)
+        end
+      end
+    end
+  end
+end
+
+---------------------------------------------------------------- random: rational expressions
+local function sameValue(t, got, ctx)
+  local orig = ctx.aexprs[1].ast
+  local okg, g = pcall(P.parse, got)
+  ok(okg, t .. " answer parses: " .. got)
+  if not okg then return end
+  for _, x in ipairs({ -2.7, 0.35, 1.9, 4.6 }) do
+    local okw, want = pcall(P.evalAst, orig, { x = x })
+    if okw and want == want and math.abs(want) < 1e9 then
+      local e = P.evalAst(g, { x = x })
+      if math.abs(e - want) > 1e-6 * math.max(1, math.abs(want)) then ok(false, t .. " -> " .. got .. " at x = " .. x); return end
+    end
+  end
+  ok(true, t)
+end
+local function lin() return string.format("(%dx+%d)", nz(-3, 3), rint(-6, 6)) end
+for _ = 1, 200 do
+  local f1, f2, f3, f4 = lin(), lin(), lin(), lin()
+  for _, t in ipairs({ f1 .. f2 .. "/(" .. f2 .. f3 .. ")", f1 .. "/" .. f2 .. " * " .. f3 .. "/" .. f4, "(" .. f1 .. "/" .. f2 .. ") / (" .. f3 .. "/" .. f4 .. ")",
+    rint(1, 9) .. "/" .. f1 .. " + " .. rint(1, 9) .. "/" .. f2, f3 .. "/" .. f1 .. " - " .. rint(-9, 9) .. "/" .. f1 .. f2 }) do
+    local r, ctx, e = run(t)
+    if r then for _, v in ipairs(r.variants) do sameValue(t, v.answer, ctx) end
+    else ok(type(e) == "string" and e:find("zero"), t .. " solved: " .. tostring(e and (e.list and "pick list" or e))) end
+  end
+  -- rational equation: every answer satisfies it and isn't excluded
+  local te = string.format("%d/(x+%d)=%d/(x+%d)", nz(-9, 9), rint(-6, 6), nz(-9, 9), rint(-6, 6))
+  local re, ce = run(te)
+  if re then
+    for xs in ans(re):gmatch("x = ([^ ]+)") do
+      if not xs:find("[\194\226]") then
+        local x = F.num(I.num(xs))
+        local l, rr = P.evalAst(ce.aeqs[1].la, { x = x }), P.evalAst(ce.aeqs[1].ra, { x = x })
+        ok(l == l and math.abs(l - rr) < 1e-9, te .. " -> " .. ans(re))
+      end
+    end
   end
 end
 

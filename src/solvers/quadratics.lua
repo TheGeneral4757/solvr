@@ -119,7 +119,7 @@ local function formula(a, b, c, v, st)
   local disc = b * b - 4 * a * c
   C.step(st, "Quadratic formula", v .. " = (-b " .. PM .. " " .. SQ .. "(b^2 - 4ac))/(2a)", "Works for every quadratic ax^2 + bx + c = 0.")
   C.step(st, "a = " .. a .. ", b = " .. b .. ", c = " .. c,
-    v .. " = (" .. (b == 0 and "0" or ("-" .. n(b))) .. " " .. PM .. " " .. SQ .. "(" .. n(b) .. "^2 - 4(" .. a .. ")(" .. n(c) .. ")))/(2(" .. a .. "))",
+    v .. " = (" .. (b == 0 and "0" or ("-" .. n(b))) .. " " .. PM .. " " .. SQ .. "(" .. n(b) .. "^2 - 4(" .. a .. ")(" .. c .. ")))/(2(" .. a .. "))",
     "Put a, b and c into the formula. Use parentheses around negatives.")
   C.step(st, "Simplify", v .. " = (" .. (-b) .. " " .. PM .. " " .. SQ .. n(disc) .. ")/" .. (2 * a), "b^2 - 4ac = " .. disc .. " (this is the discriminant).").key = true
   local cplx
@@ -274,7 +274,7 @@ C.add {
     C.step(st, "a, b, c", "a = " .. a .. ", b = " .. b .. ", c = " .. c, "a goes with " .. v .. "^2, b with " .. v .. ", c is the number.")
     C.step(st, "Formula", "D = b^2 - 4ac")
     local d = b * b - 4 * a * c
-    C.step(st, "Substitute", "D = " .. n(b) .. "^2 - 4(" .. a .. ")(" .. n(c) .. ")", "Use parentheses around negatives.")
+    C.step(st, "Substitute", "D = " .. n(b) .. "^2 - 4(" .. a .. ")(" .. c .. ")", "Use parentheses around negatives.")
     C.step(st, "Simplify", "D = " .. d).key = true
     local kind
     if d > 0 then kind = isqrt(d) and "2 real solutions (rational, it factors)" or "2 real solutions (irrational)"

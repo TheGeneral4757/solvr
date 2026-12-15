@@ -50,6 +50,7 @@ local HINTS = {
   { "expand", "expand" }, { "distribute", "expand" }, { "foil", "expand" }, { "multiply", "expand" }, { "product", "expand" },
   { "exponents?", "expo" }, { "exp", "expand" },
   { "simplify", "simplify" }, { "combine", "simplify" }, { "simp", "simplify" },
+  { "excluded values?", "excl" }, { "excluded", "excl" }, { "restrictions?", "excl" }, { "excl", "excl" },
   { "rational", "rat" }, { "rat", "rat" }, { "radicals?", "rad" }, { "rad", "rad" },
   { "domain", "dom" }, { "range", "dom" }, { "dom", "dom" },
   { "inverse", "inv" }, { "inv", "inv" },

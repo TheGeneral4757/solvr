@@ -177,6 +177,33 @@ local function quad(q, v, st)
   return nil
 end
 
+local function icbrt(n)
+  local r = math.floor((n < 0 and -1 or 1) * math.abs(n) ^ (1 / 3) + 0.5)
+  if r * r * r == n then return r end
+end
+
+-- a^3 x^3k +- b^3 = (A +- B)(A^2 -+ AB + B^2)
+local function cubes(q, v, st)
+  if P.nterms(q) ~= 2 or #P.vars(q) ~= 1 then return nil end
+  local lt = P.lead(q)
+  local k = (lt.v[v] or 0) / 3
+  local c = P.coef(q, {})
+  if k < 1 or k ~= math.floor(k) or F.isZero(c) or not F.isInt(lt.c) or not F.isInt(c) then return nil end
+  local a, b = icbrt(lt.c.n), icbrt(c.n)
+  if not a or not b then return nil end
+  local A = P.term(F.new(a), { [v] = k })
+  local B = P.const(F.new(b))
+  local f1 = P.add(A, B)
+  local f2 = P.add(P.sub(P.mul(A, A), P.mul(A, B)), P.mul(B, B))
+  local sum = b > 0
+  local At, Bt = fmt.poly(A), tostring(math.abs(b))
+  C.step(st, sum and "Sum of cubes" or "Difference of cubes", "(" .. At .. ")^3 " .. (sum and "+ " or "- ") .. "(" .. Bt .. ")^3",
+    "Both terms are perfect cubes: " .. fmt.poly(P.mul(P.mul(A, A), A)) .. " = (" .. At .. ")^3 and " .. math.abs(c.n) .. " = " .. Bt .. "^3.")
+  C.step(st, "Use the pattern", grp(f1) .. grp(f2),
+    sum and "a^3 + b^3 = (a + b)(a^2 - ab + b^2), with a = " .. At .. " and b = " .. Bt .. "." or "a^3 - b^3 = (a - b)(a^2 + ab + b^2), with a = " .. At .. " and b = " .. Bt .. ".")
+  return { f1, f2 }
+end
+
 local function grouping(q, st)
   if P.nterms(q) ~= 4 or #P.vars(q) ~= 1 then return nil end
   local ts = P.sorted(q)
@@ -198,7 +225,7 @@ end
 factorList = function(q, st, depth)
   depth = depth or 0
   if depth > 6 then return { q } end
-  local parts = quad(q, P.vars(q)[1], st) or grouping(q, st)
+  local parts = quad(q, P.vars(q)[1], st) or cubes(q, P.vars(q)[1], st) or grouping(q, st)
   if not parts then return { q } end
   local out = {}
   for _, f in ipairs(parts) do
@@ -241,6 +268,7 @@ local function doFactor(p)
   local list = factorList(q, st)
   return g, list, st
 end
+C.factorPoly, C.factorText = doFactor, product
 
 C.add {
   id = "factor", group = G, name = "Factor", example = "x^2+5x+6",
