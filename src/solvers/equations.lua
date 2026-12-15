@@ -109,6 +109,100 @@ C.add {
   end,
 }
 
+-- |E| with the letter outside the bars too: L(Q, x) = R(x), linear in Q.
+local function absGeneral(la, ra)
+  local found, count = nil, 0
+  local function rep(a)
+    if a[1] == "abs" then count = count + 1; found = a[2]; return { "var", "Q" } end
+    if a[1] == "num" or a[1] == "var" then return a end
+    local o = { a[1] }
+    for i = 2, #a do o[i] = type(a[i]) == "table" and a[i][1] and rep(a[i]) or a[i] end
+    return o
+  end
+  local A, B = rep(la), rep(ra)
+  if count ~= 1 then return nil end
+  local ok1, L = pcall(P.fromAst, A)
+  local ok2, R = pcall(P.fromAst, B)
+  local ok3, Ep = pcall(P.fromAst, found)
+  if not (ok1 and ok2 and ok3) then return nil end
+  local v
+  for _, p in ipairs({ L, R, Ep }) do
+    for _, x in ipairs(P.vars(p)) do if x ~= "Q" then if v and v ~= x then return nil end v = x end end
+  end
+  if not v or P.degree(P.sub(L, R), "Q") ~= 1 or P.degree(Ep, v) ~= 1 or P.degree(P.sub(L, R), v) > 1 then return nil end
+  return { L = L, R = R, Ep = Ep, Et = fmt.poly(Ep), var = v }
+end
+
+C.add {
+  id = "absEqVar", group = G, name = "Absolute value equation (letter on both sides)", example = "|2x-1|=x+4",
+  form = { fields = { { k = "eq", label = "Equation", kind = "expr", hint = "like abs(2x-1)=x+4" } }, build = function(v) return v.eq end },
+  formula = { "|A| = B  ->  A = B or A = -B", "Check every answer: B can't be negative" },
+  teach = { spot = "Absolute value bars, and the letter is also outside the bars.",
+    plan = { "Get the |...| part alone.", "Split: inside = other side, or inside = -(other side).", "Solve both.", "Check both in the original. Throw out any that don't work." },
+    warn = { "Put the other side in parentheses when you make it negative: -(x + 4) = -x - 4." } },
+  detect = function(ctx)
+    if #ctx.aeqs ~= 1 or I.count(ctx) ~= 1 then return nil end
+    local e = ctx.aeqs[1]
+    if C.absForm(e.la, e.ra) then return nil end
+    if absGeneral(e.la, e.ra) then return 100 end
+  end,
+  solve = function(ctx)
+    local e = ctx.aeqs[1]
+    local a = absGeneral(e.la, e.ra)
+    local v = a.var
+    local st = C.steps()
+    local E = "|" .. a.Et .. "|"
+    C.sec(st, "Get " .. E .. " alone")
+    local n = #st + 1
+    C.step(st, "Start", fmt.eq(a.L, a.R))
+    local _, R = C.isolate(a.L, a.R, "Q", st)
+    C.unQ(st, n, a.Et)
+    local Rt = fmt.poly(R)
+    local negR = P.neg(R)
+    C.step(st, "Split", a.Et .. " = " .. Rt .. " or " .. a.Et .. " = " .. (P.nterms(R) > 1 and ("-(" .. Rt .. ")") or fmt.poly(negR)),
+      "The inside equals the other side, or the opposite of it.")
+    local vals = {}
+    for i, side in ipairs({ R, negR }) do
+      C.sec(st, "Case " .. i .. ": " .. a.Et .. " = " .. fmt.poly(side))
+      C.step(st, "Set up", a.Et .. " = " .. fmt.poly(side))
+      local tmp = {}
+      local ok, _, R3, how = pcall(C.isolate, a.Ep, side, v, tmp)
+      for _, s2 in ipairs(tmp) do st[#st + 1] = s2 end
+      if ok and not how then vals[#vals + 1] = P.constVal(R3) end
+      if ok and how == "none" then C.step(st, "No answer here", "no value works") end
+      if ok and how == "all" then
+        -- true for every x where the other side isn't negative
+        local k = P.coef(R, { [v] = 1 })
+        local b = P.coef(R, {})
+        if F.isZero(k) then
+          C.step(st, "Always true", "0 = 0")
+          return C.one("Absolute value equation", nil, F.neg(b) and "No solution" or "All real numbers", st)
+        end
+        local x0 = -b / k
+        local ans = v .. " " .. (F.neg(k) and "\226\137\164" or "\226\137\165") .. " " .. tostring(x0)
+        C.step(st, "Always true here", ans, "Both sides match for every " .. v .. ", as long as " .. Rt .. " isn't negative (an absolute value can't be).").key = true
+        local r = C.one("Absolute value equation", nil, ans, st)
+        r.ineq = true
+        return r
+      end
+    end
+    C.sec(st, "Check")
+    local good, seen = {}, {}
+    for _, x in ipairs(vals) do
+      if not seen[tostring(x)] then
+        seen[tostring(x)] = true
+        local l, r = P.evalAst(e.la, { [v] = F.num(x) }), P.evalAst(e.ra, { [v] = F.num(x) })
+        if math.abs(l - r) < 1e-9 then good[#good + 1] = v .. " = " .. tostring(x); C.check(st, e.la, e.ra, v, x)
+        else
+          local s3 = C.step(st, "Extraneous " .. v .. " = " .. tostring(x), "doesn't check", "Putting it back in makes the sides different, so cross it out.")
+          s3.check = "bad"
+        end
+      end
+    end
+    return C.one("Absolute value equation", nil, #good == 0 and "No solution" or table.concat(good, " or "), st)
+  end,
+}
+
 C.add {
   id = "literal", group = G, name = "Solve for a letter", example = "solve for h A=1/2bh",
   form = { fields = { { k = "eq", label = "Equation", kind = "expr", hint = "like A=1/2bh" }, { k = "v", label = "Solve for", kind = "expr", hint = "one letter, like h" } },

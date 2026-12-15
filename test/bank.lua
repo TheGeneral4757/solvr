@@ -128,6 +128,20 @@ local fixed = {
   { "excluded (x+1)/(x^2-4)", "x \226\137\160 -2, 2" },
   { "3/(x-2)=5/(x+2)", "x = 8" },
   { "x/(x-2)=2/(x-2)+5", "No solution (extraneous)" },
+  { "(2x^3y^-2)^3/(4xy)", "2x^8/y^7" },
+  { "(3a^2b)/(6ab^3)", "a/(2b^2)" },
+  { "sqrt(72)+3sqrt(8)", "12\226\136\1542" },
+  { "6/sqrt(3)", "2\226\136\1543" },
+  { "sqrt(50x^3)", "5x\226\136\154(2x)" },
+  { "8^(2/3)", "4" },
+  { "27^(-1/3)", "1/3" },
+  { "2^(-1/2)", "\226\136\1542/2" },
+  { "sqrt(x+3)=x-3", "x = 6" },
+  { "sqrt(x)=-2", "No solution" },
+  { "3^(2x)=27^(x-1)", "x = 3" },
+  { "4^x=8", "x = 3/2" },
+  { "|2x-1|=x+4", "x = 5 or x = -1" },
+  { "|x-1|=2x+5", "x = -4/3" },
 }
 for _, c in ipairs(fixed) do
   local r, _, e = run(c[1])
@@ -304,6 +318,44 @@ for _ = 1, 200 do
       end
     end
   end
+end
+
+---------------------------------------------------------------- random: exponents and radicals
+local function evalMatches(t, got, orig, env)
+  local okg, g = pcall(P.parse, got)
+  if not okg then ok(false, t .. " answer parses: " .. got); return end
+  local w, e = P.evalAst(orig, env), P.evalAst(g, env)
+  ok(math.abs(w - e) <= 1e-6 * math.max(1, math.abs(w)), t .. " -> " .. got)
+end
+for _ = 1, 200 do
+  local t = string.format("(%dx^%dy^%d)^%d/(%dx^%dy)", nz(-4, 4), rint(-3, 4), rint(-3, 3), rint(-2, 3), nz(1, 6), rint(-2, 3))
+  local r, ctx = run(t, "expRules")
+  ok(r, t .. " solved")
+  if r then evalMatches(t, ans(r), (ctx.exprs[1] or ctx.aexprs[1]).ast, { x = 1.7, y = 0.6 }) end
+  local tr = string.format("%dsqrt(%d)+%dsqrt(%d)-sqrt(%d)", rint(1, 5), rint(1, 99), rint(-5, 5), rint(1, 200), rint(1, 50))
+  local rr, cr = run(tr)
+  ok(rr, tr .. " solved")
+  if rr then evalMatches(tr, ans(rr), (cr.aexprs[1] or cr.exprs[1]).ast, {}) end
+  -- radical equation: a sqrt(bx + c) + d = ex + f
+  local te = string.format("%dsqrt(%dx+%d)+%d=%dx+%d", nz(1, 3), nz(1, 5), rint(-9, 9), rint(-9, 9), rint(-3, 3), rint(-9, 9))
+  local re, ce = run(te)
+  ok(re, te .. " solved")
+  if re then
+    for xs in ans(re):gmatch("x = ([^ ]+)") do
+      local x = F.num(I.num(xs))
+      local l, rr2 = P.evalAst(ce.aeqs[1].la, { x = x }), P.evalAst(ce.aeqs[1].ra, { x = x })
+      ok(l == l and math.abs(l - rr2) < 1e-7, te .. " -> " .. ans(re))
+    end
+  end
+  -- exponential equation with a common base
+  local g = rint(2, 5)
+  local tx = string.format("%d^(%dx+%d)=%d^(%dx+%d)", g ^ rint(1, 3), nz(-3, 3), rint(-5, 5), g ^ rint(1, 3), nz(-3, 3), rint(-5, 5))
+  local rx, cx = run(tx)
+  if rx and ans(rx):match("^x = ") then
+    local x = F.num(I.num(ans(rx):match("^x = (.*)$")))
+    local l, rr3 = P.evalAst(cx.aeqs[1].la, { x = x }), P.evalAst(cx.aeqs[1].ra, { x = x })
+    ok(math.abs(l - rr3) <= 1e-6 * math.max(1, math.abs(l)), tx .. " -> " .. ans(rx))
+  else ok(rx, tx .. " solved") end
 end
 
 ---------------------------------------------------------------- random: new solvers
