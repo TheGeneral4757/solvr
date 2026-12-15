@@ -3,7 +3,7 @@ local F = req("frac")
 local P = req("poly")
 local fmt = req("fmt")
 local C = req("core")
-local G = "Expressions"
+local G = "Polynomials"
 
 local function oneExpr(ctx)
   if #ctx.exprs ~= 1 or #ctx.eqs > 0 or #ctx.points > 0 then return nil end
@@ -57,7 +57,12 @@ local function isFoil(e)
 end
 
 C.add {
-  id = "expand", group = G, name = "Expand / simplify",
+  id = "expand", group = G, name = "Expand / simplify", example = "(x+2)(x+3)",
+  form = { fields = { { k = "e", label = "Expression", kind = "expr", hint = "like (x+2)(x+3)" } }, build = function(v) return "expand " .. v.e end },
+  formula = { "Distribute: a(b + c) = ab + ac", "FOIL: (a + b)(c + d) = ac + ad + bc + bd", "(a + b)^2 = a^2 + 2ab + b^2" },
+  teach = { spot = "Parentheses multiplied together, or like terms to combine.",
+    plan = { "Multiply every term in the first group by every term in the second.", "Combine like terms.", "Write it with the highest power first." },
+    warn = { "(x + 3)^2 is not x^2 + 9. Write it as (x + 3)(x + 3) and FOIL." } },
   detect = function(ctx)
     local x = oneExpr(ctx)
     if not x or ctx.hints.factor then return nil end
@@ -69,12 +74,13 @@ C.add {
     local x = ctx.exprs[1]
     local st = C.steps()
     local u = unpow(x.ast)
-    if astText(u) ~= astText(x.ast) then C.step(st, "Rewrite the power", astText(u)) end
+    if astText(u) ~= astText(x.ast) then C.step(st, "Rewrite the power", astText(u), "A square means the group times itself.") end
     local raw = fmt.terms(P.rawTerms(u))
     local done = fmt.poly(x.p)
-    if P.hasGroups(u) then C.step(st, isFoil(u) and "FOIL" or "Distribute", raw) end
-    if raw ~= done then C.step(st, "Combine like terms", done) end
-    if #st == 0 then C.step(st, "Already simplified", done) end
+    if P.hasGroups(u) then C.step(st, isFoil(u) and "FOIL" or "Distribute", raw,
+      isFoil(u) and "First, Outer, Inner, Last: multiply each term in the first group by each term in the second." or "Multiply the outside by every term inside the parentheses.") end
+    if raw ~= done then C.step(st, "Combine like terms", done, "Add the terms that have the same letter and power.").key = true end
+    if #st == 0 then C.step(st, "Already simplified", done, "Nothing to distribute or combine.") end
     return C.one(P.hasGroups(x.ast) and "Expand" or "Simplify", nil, done, st)
   end,
 }
@@ -140,12 +146,12 @@ local function quad(q, v, st)
     local ra, rc = isqrt(a), isqrt(-c)
     if not ra or not rc then return nil end
     local f1, f2 = lin(ra, -rc), lin(ra, rc)
-    C.step(st, "Difference of squares", grp(f1) .. grp(f2))
+    C.step(st, "Difference of squares", grp(f1) .. grp(f2), "a^2 - b^2 = (a - b)(a + b).")
     return { f1, f2 }
   end
   local p1, p2 = (b + s) / 2, (b - s) / 2
   if a == 1 then
-    C.step(st, "Multiply to " .. c .. ", add to " .. b, p1 .. " and " .. p2)
+    C.step(st, "Multiply to " .. c .. ", add to " .. b, p1 .. " and " .. p2, "Find two numbers that multiply to " .. c .. " and add to " .. b .. ".")
     local f1, f2 = lin(1, p1), lin(1, p2)
     C.step(st, p1 == p2 and "Perfect square" or "Factor", p1 == p2 and (grp(f1) .. "^2") or (grp(f1) .. grp(f2)))
     return { f1, f2 }
@@ -157,14 +163,14 @@ local function quad(q, v, st)
     local a1 = a / g1
     local g2 = F.new(qq, a1)
     if F.isInt(g2) then
-      C.step(st, "a*c = " .. (a * c) .. ": numbers", p .. " and " .. qq)
+      C.step(st, "a*c = " .. (a * c) .. ": numbers", p .. " and " .. qq, "Find two numbers that multiply to a*c = " .. (a * c) .. " and add to b = " .. b .. ".")
       C.step(st, "Split the middle", fmt.terms({ { c = F.new(a), v = { [v] = 2 * k } }, { c = F.new(p), v = w },
-        { c = F.new(qq), v = w }, { c = F.new(c), v = {} } }))
+        { c = F.new(qq), v = w }, { c = F.new(c), v = {} } }), "Write the middle term as two terms using those numbers.")
       local bin = lin(a1, p / g1)
       local g1t = fmt.poly(P.term(F.new(g1), w))
-      C.step(st, "Group", g1t .. grp(bin) .. (F.neg(g2) and " - " or " + ") .. tostring(F.abs(g2)) .. grp(bin))
+      C.step(st, "Group", g1t .. grp(bin) .. (F.neg(g2) and " - " or " + ") .. tostring(F.abs(g2)) .. grp(bin), "Take the GCF out of the first two terms and the last two terms.")
       local other = lin(g1, g2.n)
-      C.step(st, "Factor out " .. grp(bin), grp(other) .. grp(bin))
+      C.step(st, "Factor out " .. grp(bin), grp(other) .. grp(bin), "Both parts share " .. grp(bin) .. ", so pull it out.")
       return { other, bin }
     end
   end
@@ -181,11 +187,11 @@ local function grouping(q, st)
     bB = P.neg(bB); gB = P.neg(gB)
     if not P.eq(bA, bB) then return nil end
   end
-  C.step(st, "Group", grp(A) .. " + " .. grp(B))
+  C.step(st, "Group", grp(A) .. " + " .. grp(B), "Four terms: split into two pairs.")
   local gbt = fmt.poly(gB)
   C.step(st, "Factor each group", fmt.poly(gA) .. grp(bA) .. (gbt:sub(1, 1) == "-" and (" - " .. gbt:sub(2)) or (" + " .. gbt)) .. grp(bA))
   local other = P.add(gA, gB)
-  C.step(st, "Factor out " .. grp(bA), grp(other) .. grp(bA))
+  C.step(st, "Factor out " .. grp(bA), grp(other) .. grp(bA), "Both pairs share " .. grp(bA) .. ".")
   return { other, bA }
 end
 
@@ -230,14 +236,19 @@ local function doFactor(p)
   local g = gcfOf(p)
   local q = divMono(p, g)
   if not P.eq(g, P.const(1)) then
-    C.step(st, "Factor out the GCF " .. fmt.poly(g), product(g, { q }))
+    C.step(st, "Factor out the GCF " .. fmt.poly(g), product(g, { q }), fmt.poly(g) .. " divides every term, so pull it out front.")
   end
   local list = factorList(q, st)
   return g, list, st
 end
 
 C.add {
-  id = "factor", group = G, name = "Factor",
+  id = "factor", group = G, name = "Factor", example = "x^2+5x+6",
+  form = { fields = { { k = "e", label = "Expression", kind = "expr", hint = "like 6x^2+x-2" } }, build = function(v) return "factor " .. v.e end },
+  formula = { "Always take out the GCF first", "x^2 + bx + c: two numbers that multiply to c and add to b", "a^2 - b^2 = (a - b)(a + b)",
+    "a^3 - b^3 = (a - b)(a^2 + ab + b^2)", "a^3 + b^3 = (a + b)(a^2 - ab + b^2)" },
+  teach = { spot = "A polynomial to write as a product (multiplied pieces).",
+    plan = { "Take out the greatest common factor (GCF).", "2 terms: difference of squares or cubes. 3 terms: find two numbers (ac method). 4 terms: grouping.", "Keep going until nothing factors more." } },
   detect = function(ctx)
     local x = oneExpr(ctx)
     if not x or P.nterms(x.p) < 2 then return nil end
@@ -252,10 +263,10 @@ C.add {
     local g, list, st = doFactor(x.p)
     local ans = product(g, list)
     if #list == 1 and P.eq(g, P.const(1)) then
-      C.step(st, "No GCF, no integer factors", "prime")
+      C.step(st, "No GCF, no integer factors", "prime", "Nothing divides every term and no two whole numbers work, so it's prime.")
       return C.one("Factor", nil, "Prime (doesn't factor): " .. fmt.poly(x.p), st)
     end
-    if #st > 0 and st[#st][2] ~= ans then C.step(st, "Fully factored", ans) end
+    if #st > 0 and st[#st][2] ~= ans then C.step(st, "Fully factored", ans, "Put all the pieces together.") end
     local r = C.one("Factor", nil, ans, st)
     r.factors = { g = g, list = list }
     return r

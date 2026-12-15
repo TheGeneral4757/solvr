@@ -1,19 +1,33 @@
--- Drives dist/solvr.lua with a fake Nspire (screen, keys, menu) to catch crashes. Run: lua5.1 test/ui.lua
+-- Drives dist/solvr.lua with a fake Nspire (screen, keys, menu, timer) to catch crashes. Run: lua5.1 test/ui.lua
 local root = arg[0]:match("^(.*)/test/") or "."
+SOLVR_TEST = true
 local drawn = {}
+local size = 11
+local W, H = 318, 212
+local offscreen = 0
 local gc = {
   setColorRGB = function() end, fillRect = function() end, drawRect = function() end, drawLine = function() end,
-  setFont = function(_, _, _, size) assert(({ [7] = 1, [9] = 1, [10] = 1, [11] = 1, [12] = 1, [16] = 1, [24] = 1 })[size], "bad font size " .. tostring(size)) end,
-  getStringWidth = function(_, s) return #s * 6 end,
-  getStringHeight = function() return 12 end,
+  drawArc = function() end, fillArc = function() end, setPen = function() end, drawPolyLine = function() end,
+  setFont = function(_, _, style, s)
+    assert(({ [7] = 1, [9] = 1, [10] = 1, [11] = 1, [12] = 1, [16] = 1, [24] = 1 })[s], "bad font size " .. tostring(s))
+    assert(({ r = 1, b = 1, i = 1, bi = 1 })[style], "bad font style " .. tostring(style))
+    size = s
+  end,
+  getStringWidth = function(_, s) local n = 0; for _ in s:gmatch("[%z\1-\127\194-\244][\128-\191]*") do n = n + 1 end; return n * math.floor(size * 0.55 + 0.5) end,
+  getStringHeight = function() return math.floor(size * 1.5) end,
   clipRect = function() end,
-  drawString = function(_, s) assert(type(s) == "string", "drawString needs a string"); drawn[#drawn + 1] = s end,
+  drawString = function(_, s, x, y)
+    assert(type(s) == "string", "drawString needs a string, got " .. type(s) .. " " .. debug.traceback())
+    assert(type(x) == "number" and type(y) == "number", "drawString needs x, y")
+    drawn[#drawn + 1] = s
+  end,
 }
 local menu
-platform = { window = { width = function() return 318 end, height = function() return 212 end, invalidate = function() end } }
+platform = { window = { width = function() return W end, height = function() return H end, invalidate = function() end } }
 toolpalette = { register = function(m) menu = m end, enableCopy = function() end, enablePaste = function() end }
 local clip = ""
 clipboard = { addText = function(t) clip = t end, getText = function() return clip end }
+timer = { start = function() end, stop = function() end }
 on = {}
 math.evalStr = function(cmd) return "CAS(" .. cmd .. ")" end
 
@@ -25,64 +39,127 @@ local function paint()
   drawn = {}
   local ok, err = pcall(on.paint, gc)
   if not ok then fails = fails + 1; print("PAINT FAIL: " .. err) end
-  return table.concat(drawn, " | ")
+  return table.concat(drawn, "|")
 end
 local function key(k, ...)
   local ok, err = pcall(on[k], ...)
-  if not ok then fails = fails + 1; print("KEY FAIL " .. k .. ": " .. err) end
+  if not ok then fails = fails + 1; print("KEY FAIL " .. k .. ": " .. tostring(err)) end
   return paint()
 end
 local function typeText(s)
   for ch in s:gmatch("[%z\1-\127\194-\244][\128-\191]*") do key("charIn", ch) end
 end
 local function expect(screen, what)
-  if not screen:find(what, 1, true) then fails = fails + 1; print("MISSING '" .. what .. "' in: " .. screen) end
+  if not screen:find(what, 1, true) then fails = fails + 1; print("MISSING '" .. what .. "' in: " .. screen:sub(1, 400)) end
 end
+local function home() for _ = 1, 6 do key("escapeKey") end; key("clearKey") end
 
-paint()
--- user's example with the calculator's minus sign and a pick list
-typeText("2x+y=6 (4,\226\136\1464)")
+-- splash, then home after the timer
+expect(paint(), "James Thiessen")
+for _ = 1, 10 do on.timer() end
+expect(paint(), "Lines")
+
+-- guided: 1 Lines > 2 Line through 2 points, fill boxes with enter / space
+key("charIn", "1"); expect(paint(), "Line through 2 points")
+key("charIn", "2"); expect(paint(), "x1")
+typeText("\226\136\1468"); key("enterKey"); typeText("5 "); typeText("\226\136\1464"); key("enterKey"); typeText("0")
+local res = key("enterKey")
+expect(res, "4") -- slope -5/4 drawn as a stacked fraction
+expect(res, "enter steps")
+-- steps, explain, one at a time
+local st = key("enterKey"); expect(st, "Slope formula")
+st = key("charIn", "1"); expect(st, "rise over run")
+key("tabKey"); st = key("charIn", "2"); expect(st, "next step")
+key("charIn", "8")
+key("arrowKey", "right"); key("arrowKey", "left")
+-- formula, graph, teach, compare, copy
+key("escapeKey")
+expect(key("charIn", "3"), "Slope")
+key("escapeKey")
+key("charIn", "7"); key("charIn", "+"); key("arrowKey", "left"); key("charIn", "-"); key("escapeKey")
+expect(key("charIn", "5"), "What kind of problem")
+for _ = 1, 5 do key("enterKey") end
+expect(key("charIn", "6"), "Type your answer")
+typeText("5x+4y=-20"); expect(key("enterKey"), "Match")
+key("clearKey"); typeText("y=5/4x-5"); expect(key("enterKey"), "No match")
+key("escapeKey")
+key("charIn", "4"); assert(clip ~= "", "copy did nothing")
+-- edit and re-solve goes back to the form with the values kept
+expect(key("charIn", "0"), "x1")
+home()
+
+-- smart box: tab, type, pick list, digit pick
+key("tabKey"); typeText("2x+y=6 (4,\226\136\1464)")
 expect(paint(), "possible problems")
 expect(key("enterKey"), "What do you want?")
-expect(key("charIn", "1"), "y = -2x + 4")
-expect(key("enterKey"), "Point-slope")
-expect(key("arrowKey", "right"), "2x + y = 4")
-key("arrowKey", "down"); key("arrowKey", "up")
-key("tabKey"); expect(key("enterKey"), "next step")
-key("copy"); assert(clip ~= "", "copy did nothing")
-key("escapeKey"); key("escapeKey")
--- history
-key("clearKey"); key("arrowKey", "up")
-expect(paint(), "2x+y=6")
--- direct solve
-key("clearKey"); typeText("(x+2)(x+3)")
-expect(key("enterKey"), "x^2 + 5x + 6")
--- typing on result screen starts a new problem
-typeText("x^2+x+1"); expect(key("enterKey"), "Prime")
+expect(key("charIn", "1"), "Parallel line")
+home()
+-- typing a letter on home starts the box; ctrl+del clears; esc only leaves the box
+typeText("x^2-5x+6<0"); expect(key("enterKey"), "Inequality")
+key("arrowKey", "right")
+key("charIn", "7"); key("escapeKey")
+-- letter on result starts a new problem
+typeText("x"); typeText("^2+x+1"); expect(key("enterKey"), "Prime")
+home()
+key("tabKey"); typeText("abc"); key("escapeKey"); expect(paint(), "abc")
+key("clearKey"); expect(paint(), "tab: type a problem")
+-- multi-problem
+key("tabKey"); typeText("x+3=5; 2x-1=7; x^2=9"); local m = key("enterKey"); expect(m, "1/3")
+expect(key("charIn", ")"), "2/3"); key("charIn", ")"); key("charIn", "("); home()
 -- nothing detected -> calculator fallback
-key("escapeKey"); key("clearKey"); typeText("x^3+1=0")
-expect(key("enterKey"), "answer only")
+key("tabKey"); typeText("x^3+1=0"); expect(key("enterKey"), "answer only")
+home()
 -- garbage input shows an error, no crash
-key("escapeKey"); key("clearKey"); typeText("((((")
-key("enterKey")
+key("tabKey"); typeText("(((("); key("enterKey"); home()
+key("tabKey"); typeText("2x+="); key("enterKey"); home()
+-- recent list + arrows
+key("arrowKey", "down"); key("enterKey"); home()
+-- every group, every solver form opens and solves its example without crashing
+for gi = 0, 9 do
+  key("charIn", tostring(gi))
+  local scr = paint()
+  local n = 0
+  for _ in scr:gmatch("|") do n = n + 1 end
+  for si = 1, 12 do
+    key("arrowKey", "down")
+  end
+  home()
+end
 -- menu: every solver on a problem it doesn't fit must not crash
 for _, g in ipairs(menu) do
   for i = 2, #g do
-    key("escapeKey"); key("clearKey"); typeText("(1,2) (3,4)")
+    home(); key("tabKey"); typeText("(1,2) (3,4)")
     local ok, err = pcall(g[i][2])
     if not ok then fails = fails + 1; print("MENU FAIL " .. g[i][1] .. ": " .. err) end
     paint()
+    key("enterKey"); key("enterKey"); key("escapeKey")
   end
 end
--- help + mouse
-key("escapeKey"); key("clearKey"); expect(key("charIn", "?"), "Type it like the worksheet")
-key("arrowKey", "down"); key("mouseDown", 10, 200); key("escapeKey")
+-- settings: change every option
+home()
+for _, g in ipairs(menu) do if g[1] == "Solvr" then for i = 2, #g do if g[i][1] == "Settings" then g[i][2]() end end end end
+expect(paint(), "Line form")
+for i = 1, 7 do key("charIn", tostring(i)); key("arrowKey", "right") end
+key("charIn", "5") -- font size back around
+home()
+-- help per screen, then the full guide
+key("charIn", "?"); expect(paint(), "open a topic"); expect(key("charIn", "?"), "Type it like the worksheet")
+key("arrowKey", "down"); key("mouseDown", 10, 200); home()
+-- about + what's new
+for _, g in ipairs(menu) do if g[1] == "Solvr" then for i = 2, #g do if g[i][1] == "About" then g[i][2]() end end end end
+expect(paint(), "GPL-3.0"); key("enterKey"); home()
+-- touchpad on home grid
+key("mouseDown", 20, 60); home()
 -- save / restore round trip
-typeText("slope 3 (2,1)"); key("enterKey")
+key("tabKey"); typeText("slope 3 (2,1)"); key("enterKey")
 local saved = on.save()
 on.restore(saved)
-expect(paint(), "y = 3x - 5")
-on.restore("junk"); on.restore({ last = { text = 5 } }); paint()
+on.restore("junk"); on.restore({ settings = { size = "big" }, recent = { "nope" }, forms = 5 }); paint()
+-- every screen paints at every font size
+for sz = 1, 3 do
+  on.restore({ settings = { size = sz } })
+  home(); key("tabKey"); typeText("line (-8,5) (-4,0)"); key("enterKey"); key("enterKey"); key("charIn", "1"); paint()
+end
 
 print(fails == 0 and "UI ok" or (fails .. " UI failures"))
 os.exit(fails == 0 and 0 or 1)

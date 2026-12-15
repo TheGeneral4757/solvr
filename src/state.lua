@@ -1,0 +1,10 @@
+-- Shared app state (app.lua changes it, screens.lua draws it).
+return {
+  mode = "home", stack = {},
+  box = { text = "", cur = 0 }, focus = false, hist = {}, hi = 0, rsel = 0,
+  err = nil, forced = nil, list = nil, sel = 1,
+  res = nil, var = 1, scroll = 0, one = false, shown = 0, explain = false,
+  group = nil, gsel = 1, form = nil, forms = {},
+  recent = {}, memory = {}, ssel = 1,
+  settings = { lineForm = 1, numbers = 1, explain = false, stepMode = 1, size = 2, sysMethod = 1, quadMethod = 1 },
+}

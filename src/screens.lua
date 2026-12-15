@@ -1,0 +1,645 @@
+-- Drawing for every screen, plus touchpad hit areas.
+local C = req("core")
+local I = req("input")
+local P = req("poly")
+local T = req("theme")
+local MD = req("mathdraw")
+local G = req("graph")
+local S = req("state")
+local B = req("buildinfo")
+local SC = {}
+
+local hits = {}
+local function hitArea(x, y, w, h, t) t.x, t.y, t.w, t.h = x, y, w, h; hits[#hits + 1] = t end
+function SC.hit(x, y)
+  for i = #hits, 1, -1 do
+    local h = hits[i]
+    if x >= h.x and x <= h.x + h.w and y >= h.y and y <= h.y + h.h then return h end
+  end
+end
+
+local function F() return T.fonts(S.settings.size) end
+local function accentOf(id)
+  local s = id and C.byId(id)
+  return s and C.groupOf(s).color or T.ACCENT
+end
+local function groupName(id)
+  local s = id and C.byId(id)
+  return s and s.group or "Solvr"
+end
+
+-- Text box with a cursor. Returns its height.
+local function editBox(gc, ed, x, y, w, focused, accent, placeholder, size)
+  size = size or 11
+  local h = size + 11
+  T.box(gc, x, y, w, h, focused and accent or T.LINE, T.CARD)
+  T.font(gc, size)
+  local before = ed.text:sub(1, ed.cur)
+  local inner = w - 12
+  local off = math.max(0, gc:getStringWidth(before) - inner)
+  gc:clipRect("set", x + 1, y + 1, w - 2, h - 2)
+  if ed.text == "" and placeholder then
+    T.col(gc, T.MUTED); gc:drawString(placeholder, x + 5, y + 4, "top")
+  else
+    T.col(gc, T.TEXT); gc:drawString(ed.text, x + 5 - off, y + 4, "top")
+  end
+  if focused then
+    T.col(gc, accent)
+    gc:fillRect(x + 5 - off + gc:getStringWidth(before), y + 3, 2, h - 6)
+  end
+  gc:clipRect("reset")
+  return h
+end
+
+-- Live 2D preview of typed math, or the reason it can't be read. Returns the new y.
+local function preview(gc, text, x, y, w, accent)
+  if not text:find("%S") then return y end
+  local ctx = I.read(text)
+  if #ctx.errors > 0 then
+    return T.para(gc, "Can't read: " .. ctx.errors[1], x, y, w, T.BAD, 9)
+  end
+  local shown = text:gsub("sqrt", "\226\136\154")
+  local L = MD.layout(gc, shown, F().math, false, w)
+  MD.draw(gc, L, x, y, { color = T.TEXT })
+  return y + L.h + 4
+end
+
+---------------------------------------------------------------- splash
+local function splash(gc)
+  local W, H = T.W(), T.H()
+  local word = { "S", "o", "l", "v", "r" }
+  T.font(gc, 24, "b")
+  local tw = 0
+  for _, c in ipairs(word) do tw = tw + gc:getStringWidth(c) end
+  local x, y = math.floor((W - tw) / 2), math.floor(H / 2) - 34
+  for i, c in ipairs(word) do
+    T.col(gc, C.groups[(i - 1) * 2 + 1].color)
+    gc:drawString(c, x, y, "top")
+    x = x + gc:getStringWidth(c)
+  end
+  local bw = 150
+  local bx = math.floor((W - bw) / 2)
+  for i, g in ipairs(C.groups) do
+    T.col(gc, g.color)
+    gc:fillRect(bx + math.floor((i - 1) * bw / #C.groups), y + 36, math.ceil(bw / #C.groups), 3)
+  end
+  T.font(gc, 10)
+  T.col(gc, T.MUTED)
+  local s = "v" .. C.VERSION .. " by James Thiessen"
+  gc:drawString(s, math.floor((W - gc:getStringWidth(s)) / 2), y + 48, "top")
+end
+
+---------------------------------------------------------------- home
+local function detection(text)
+  local ok, ch = pcall(function() return C.choose(I.read(text), S.memory) end)
+  if ok and ch.auto then return "Detected: " .. ch.auto.name, T.MUTED end
+  if ok and ch.list then return #ch.list .. " possible problems - enter to pick", T.MUTED end
+  return "Not sure yet - enter tries the calculator", T.MUTED
+end
+
+local function home(gc)
+  local W, H, PAD = T.W(), T.H(), T.PAD
+  T.titleBar(gc, { "Solvr" }, T.ACCENT, "? help")
+  local y = T.BAR + 5
+  local ph = S.focus and "type a problem" or "tab: type a problem"
+  local bh = editBox(gc, S.box, PAD, y, W - 2 * PAD, S.focus, S.forced and accentOf(S.forced) or T.ACCENT, ph)
+  hitArea(PAD, y, W - 2 * PAD, bh, { box = true })
+  y = y + bh + 3
+  if S.err then
+    y = T.para(gc, S.err, PAD, y, W - 2 * PAD, T.BAD, 9)
+  elseif S.forced then
+    local s = C.byId(S.forced)
+    y = T.para(gc, "Using: " .. s.name .. (s.example and ("  e.g. " .. s.example) or "") .. "  (esc undo)", PAD, y, W - 2 * PAD, accentOf(S.forced), 9)
+  elseif S.box.text:find("%S") then
+    local msg, c = detection(S.box.text)
+    y = T.para(gc, msg, PAD, y, W - 2 * PAD, c, 9)
+  end
+  if S.focus and S.box.text:find("%S") then
+    y = preview(gc, S.box.text, PAD, y + 2, W - 2 * PAD)
+    T.font(gc, 9); T.col(gc, T.MUTED)
+    gc:drawString("enter solve   esc menu   ctrl+del clear", PAD, H - 13, "top")
+    return
+  end
+  -- group grid
+  y = y + 2
+  local cw = math.floor((W - 2 * PAD) / 2)
+  for i, g in ipairs(C.groups) do
+    local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
+    local gx, gy = PAD + col * cw, y + row * 15
+    T.font(gc, 10, "b"); T.col(gc, g.color)
+    gc:drawString(g.key, gx + 2, gy, "top")
+    T.font(gc, 10); T.col(gc, #g.list > 0 and T.TEXT or T.MUTED)
+    gc:drawString(g.name, gx + 14, gy, "top")
+    hitArea(gx, gy, cw, 14, { group = i })
+  end
+  y = y + 5 * 15 + 3
+  if #S.recent > 0 then
+    T.font(gc, 9); T.col(gc, T.MUTED)
+    gc:drawString("Recent", PAD, y, "top")
+    local rows = math.max(0, math.floor((H - 14 - y) / 13))
+    for i = 1, math.min(#S.recent, rows) do
+      local s = C.byId(S.recent[i])
+      if s then
+        local ry = y + (i - 1) * 13
+        if S.rsel == i then T.box(gc, PAD + 40, ry - 1, W - 2 * PAD - 40, 13, accentOf(s.id)) end
+        T.font(gc, 9); T.col(gc, S.rsel == i and T.TEXT or T.MUTED)
+        gc:drawString(s.name, PAD + 44, ry, "top")
+        hitArea(PAD + 40, ry - 1, W - 2 * PAD - 40, 13, { recent = i })
+      end
+    end
+  end
+  T.font(gc, 7); T.col(gc, T.MUTED)
+  local credit = "Solvr v" .. C.VERSION .. " by James Thiessen"
+  gc:drawString(credit, W - PAD - gc:getStringWidth(credit), H - 10, "top")
+end
+
+---------------------------------------------------------------- group list
+local function listRows(gc, items, sel, accent, y0, numbered)
+  local W, H, PAD = T.W(), T.H(), T.PAD
+  local rowH = 17
+  if #items == 0 then T.para(gc, "Nothing here yet.", PAD, y0, W - 2 * PAD, T.MUTED, 10); return end
+  sel = math.max(1, sel)
+  local rows = math.floor((H - y0 - 14) / rowH)
+  local first = math.max(1, math.min(sel - rows + 1, #items - rows + 1))
+  if sel < first then first = sel end
+  for i = first, math.min(#items, first + rows - 1) do
+    local y = y0 + (i - first) * rowH
+    if i == sel then T.box(gc, PAD - 2, y - 2, W - 2 * PAD + 4, rowH, accent) end
+    if numbered then
+      T.font(gc, 10, "b"); T.col(gc, accent)
+      gc:drawString(i <= 9 and tostring(i) or (i == 10 and "0" or " "), PAD + 2, y, "top")
+    end
+    T.font(gc, 10); T.col(gc, T.TEXT)
+    gc:drawString(items[i], PAD + 18, y, "top")
+    hitArea(PAD - 2, y - 2, W - 2 * PAD + 4, rowH, { row = i })
+  end
+  T.scrollbar(gc, y0, rows * rowH, #items * rowH, (first - 1) * rowH, accent)
+end
+
+local function group(gc)
+  local g = C.groups[S.group]
+  T.titleBar(gc, { "Solvr", g.name }, g.color, "esc back")
+  local names = {}
+  for i, s in ipairs(g.list) do names[i] = s.name end
+  listRows(gc, names, S.gsel, g.color, T.BAR + 6, true)
+  T.font(gc, 9); T.col(gc, T.MUTED)
+  gc:drawString("number or enter to open", T.PAD, T.H() - 12, "top")
+end
+
+---------------------------------------------------------------- form
+local function form(gc)
+  local W, H, PAD = T.W(), T.H(), T.PAD
+  local s = C.byId(S.form.id)
+  local acc = C.groupOf(s).color
+  T.titleBar(gc, { s.group, s.name }, acc, "esc back")
+  local fields = s.form.fields
+  local y = T.BAR + 5
+  local half = math.floor((W - 2 * PAD - 6) / 2)
+  local i = 1
+  while i <= #fields do
+    local f = fields[i]
+    local pair = (f.kind == "num" or not f.kind) and fields[i + 1] and (fields[i + 1].kind == "num" or not fields[i + 1].kind) and not f.full and not fields[i + 1].full
+    local list = pair and { i, i + 1 } or { i }
+    local rowH = 0
+    for c, fi in ipairs(list) do
+      local fd = fields[fi]
+      local x = PAD + (c - 1) * (half + 6)
+      local w = pair and half or (W - 2 * PAD)
+      T.font(gc, 9); T.col(gc, fi == S.form.idx and acc or T.MUTED)
+      local lw = gc:getStringWidth(fd.label) + 4
+      gc:drawString(fd.label, x, y + 4, "top")
+      local cur = fi == S.form.idx
+      local bx, bw = x + lw, w - lw
+      if fd.kind == "sign" or fd.kind == "choice" then
+        local chosen = S.form.vals[fd.k]
+        T.box(gc, bx, y, bw, 20, cur and acc or T.LINE, T.CARD)
+        local ox = bx + 4
+        for n, o in ipairs(fd.options) do
+          local t = n .. " " .. MD.pretty(o)
+          T.font(gc, 9, chosen == n and "b" or "r")
+          T.col(gc, chosen == n and acc or T.MUTED)
+          if ox + gc:getStringWidth(t) > bx + bw - 2 then break end
+          gc:drawString(t, ox, y + 4, "top")
+          ox = ox + gc:getStringWidth(t) + 8
+        end
+        rowH = math.max(rowH, 20)
+      else
+        local ed = cur and S.form.ed or { text = type(S.form.vals[fd.k]) == "string" and S.form.vals[fd.k] or "", cur = 0 }
+        rowH = math.max(rowH, editBox(gc, ed, bx, y, bw, cur, acc, fd.hint, 10))
+      end
+      hitArea(x, y, w, 20, { field = fi })
+    end
+    y = y + rowH + 5
+    i = i + #list
+  end
+  local f = fields[S.form.idx]
+  if S.err then y = T.para(gc, S.err, PAD, y, W - 2 * PAD, T.BAD, 9) end
+  if f.kind == "expr" then y = preview(gc, S.form.ed.text, PAD, y + 2, W - 2 * PAD) end
+  if f.note then y = T.para(gc, f.note, PAD, y, W - 2 * PAD, T.MUTED, 9) end
+  T.font(gc, 9); T.col(gc, T.MUTED)
+  local last = S.form.idx == #fields
+  gc:drawString(last and "enter solve   up/down boxes   ans = last answer" or "enter next box   up/down boxes   ans = last answer", PAD, H - 12, "top")
+end
+
+---------------------------------------------------------------- pick
+local function pick(gc)
+  T.titleBar(gc, { "Solvr", "What do you want?" }, T.ACCENT, "esc back")
+  local names = {}
+  for i, s in ipairs(S.list) do names[i] = s.name .. "  (" .. s.group .. ")" end
+  listRows(gc, names, S.sel, T.ACCENT, T.BAR + 6, true)
+end
+
+---------------------------------------------------------------- result + steps
+local function answerCard(gc, text, y, acc)
+  local W, PAD = T.W(), T.PAD
+  local L = MD.layout(gc, text, F().answer, true, W - 2 * PAD - 14)
+  local h = L.h + 10
+  T.box(gc, PAD, y, W - 2 * PAD, h, acc, T.CARD)
+  T.box(gc, PAD + 1, y + 1, W - 2 * PAD - 2, h - 2, acc)
+  MD.draw(gc, L, PAD + 7, y + 5, { color = T.TEXT })
+  return h
+end
+
+local function result(gc)
+  local W, H, PAD = T.W(), T.H(), T.PAD
+  local r, v = S.res, S.variant()
+  local acc = accentOf(S.solverId)
+  T.titleBar(gc, { groupName(S.solverId), r.title }, acc, S.multi and (S.multi.i .. "/" .. #S.multi.parts) or nil)
+  local y = T.BAR + 4
+  if r.key and r.key ~= v.answer then
+    local L = MD.layout(gc, r.key, F().math, false, W - 2 * PAD)
+    MD.draw(gc, L, PAD, y, { color = T.TEXT })
+    y = y + L.h + 4
+  end
+  local ch = answerCard(gc, v.answer, y, acc)
+  hitArea(PAD, y, (W - 2 * PAD) / 2, ch, { variant = "left" })
+  hitArea(PAD + (W - 2 * PAD) / 2, y, (W - 2 * PAD) / 2, ch, { variant = "right" })
+  y = y + ch + 3
+  if #r.variants > 1 then
+    T.font(gc, 9); T.col(gc, acc)
+    local s = "< " .. v.label .. " >   " .. S.var .. "/" .. #r.variants
+    gc:drawString(s, math.floor((W - gc:getStringWidth(s)) / 2), y, "top")
+    y = y + 13
+  end
+  if r.note then y = T.para(gc, r.note, PAD, y, W - 2 * PAD, T.WARN, 9) end
+  if S.flash then y = T.para(gc, S.flash, PAD, y, W - 2 * PAD, T.OK, 9) end
+  local hint = {
+    "enter steps (" .. #v.steps .. ")   1 explain   3 formula   4 copy",
+    "5 teach   6 compare" .. (r.graph and "   7 graph" or "") .. "   0 edit" .. (S.multi and "   ( ) other" or ""),
+  }
+  T.font(gc, 9); T.col(gc, T.MUTED)
+  local hy = math.max(y + 2, H - 28)
+  for i, l in ipairs(hint) do gc:drawString(l, PAD, hy + (i - 1) * 12, "top") end
+end
+
+-- Split "lhs = rhs" (one top-level " = ", no "or").
+local function splitEq(m)
+  if not m or m:find(" or ") then return nil end
+  local a, b = m:find(" = ", 1, true)
+  if not a or m:find(" = ", b + 1, true) then return nil end
+  return m:sub(1, a - 1), m:sub(b + 1)
+end
+
+local function changeText(c)
+  return MD.pretty(c):gsub("^/", "\195\183"):gsub("^%*", "\195\151")
+end
+
+local function steps(gc)
+  local W, H, PAD = T.W(), T.H(), T.PAD
+  local f = F()
+  local r, v = S.res, S.variant()
+  local acc = accentOf(S.solverId)
+  T.titleBar(gc, { r.title, #r.variants > 1 and v.label or "steps" }, acc, (S.one and "one at a time" or "all steps") .. (S.explain and " + explain" or ""))
+  local top = T.BAR + 2
+  local numW = 15
+  local x0 = PAD + numW
+  local avail = W - x0 - PAD - 4
+  local count = S.one and math.max(1, S.shown) or #v.steps
+  count = math.min(count, #v.steps)
+  -- equals column
+  local eqX = 0
+  for i = 1, count do
+    local l = splitEq(v.steps[i][2])
+    if l then
+      local L = MD.layout(gc, l, f.math, false)
+      if L.w <= avail * 0.45 then eqX = math.max(eqX, L.w) end
+    end
+  end
+  gc:clipRect("set", 0, top, W, H - top)
+  local y = top + 3 - S.scroll
+  local y0 = y
+  local prevL, prevR, prevRw
+  for i = 1, count do
+    local s = v.steps[i]
+    local math_ = s[2] or ""
+    if s.section then
+      T.font(gc, f.text, "b"); T.col(gc, acc)
+      gc:drawString(s.section, PAD, y, "top")
+      y = y + f.text + 6
+    end
+    local l, rr = splitEq(math_)
+    local Ll, Lr, Lm
+    local mathColor = s.check == "ok" and T.OK or (s.check == "bad" and T.BAD or T.TEXT)
+    if l then
+      Ll = MD.layout(gc, l, f.math, s.key, nil)
+      if Ll.w > eqX then l = nil end
+    end
+    -- change annotation under the previous line
+    if s.change and l and prevL then
+      local ct = changeText(s.change)
+      T.font(gc, f.small, "b"); T.col(gc, T.dim(acc, 0.9))
+      local cw = gc:getStringWidth(ct)
+      gc:drawString(ct, x0 + eqX - cw, y - 3, "top")
+      gc:drawString(ct, x0 + eqX + 12 + math.max(0, prevRw - cw), y - 3, "top")
+      y = y + f.small + 3
+    end
+    -- label: right side if it fits, else its own line
+    T.font(gc, f.small)
+    local label = s[1] or ""
+    local lw = gc:getStringWidth(label)
+    local mathW
+    if l then
+      Lr = MD.layout(gc, rr, f.math, s.key, avail - eqX - 12)
+      mathW = eqX + 12 + Lr.w
+    else
+      Lm = MD.layout(gc, MD.pretty(math_), f.math, s.key, avail)
+      mathW = Lm.w
+    end
+    local labelRight = mathW + 10 + lw <= avail
+    if not labelRight and label ~= "" then
+      T.col(gc, T.MUTED); gc:drawString(label, x0, y, "top")
+      y = y + f.small + 4
+    end
+    T.font(gc, f.small); T.col(gc, T.MUTED)
+    gc:drawString(tostring(i), PAD, y + 2, "top")
+    local h
+    if l then
+      local hlL = prevL and MD.diff(prevL, l) or nil
+      local hlR = prevR and MD.diff(prevR, rr) or nil
+      MD.draw(gc, Ll, x0 + eqX - Ll.w, y + (MD.ascent(Lr) - MD.ascent(Ll)) * (MD.ascent(Lr) > MD.ascent(Ll) and 1 or 0), { color = mathColor, hl = hlL, hlColor = acc })
+      local ay = y + math.max(0, MD.ascent(Ll) - MD.ascent(Lr))
+      local base = y + math.max(MD.ascent(Ll), MD.ascent(Lr))
+      T.font(gc, f.math, s.key and "b" or "r"); T.col(gc, T.TEXT)
+      gc:drawString("=", x0 + eqX + 3, base, "baseline")
+      MD.draw(gc, Lr, x0 + eqX + 12, ay, { color = mathColor, hl = hlR, hlColor = acc })
+      h = math.max(Ll.h, Lr.h) + math.abs(MD.ascent(Ll) - MD.ascent(Lr))
+      prevL, prevR, prevRw = l, rr, Lr.w
+    else
+      MD.draw(gc, Lm, x0, y, { color = mathColor })
+      h = Lm.h
+      prevL, prevR = nil, nil
+    end
+    if s.check == "bad" then T.col(gc, T.BAD); gc:fillRect(x0, y + math.floor(h / 2), mathW, 1) end
+    if labelRight and label ~= "" then
+      T.font(gc, f.small); T.col(gc, T.MUTED)
+      gc:drawString(label, W - PAD - 4 - lw, y + 2, "top")
+    end
+    y = y + h + 4
+    if S.explain and s.why then
+      y = T.para(gc, s.why, x0 + 4, y - 1, avail - 4, T.dim(acc, 0.85), f.small, "i", f.small + 3) + 2
+    end
+    T.col(gc, T.LINE); gc:fillRect(x0, y - 2, avail, 1)
+    y = y + 2
+  end
+  if S.one and S.shown < #v.steps then
+    T.font(gc, 9); T.col(gc, T.MUTED)
+    gc:drawString("enter or 2: next step (" .. math.max(1, S.shown) .. "/" .. #v.steps .. ")   8 back", PAD, y + 2, "top")
+    y = y + 16
+  else
+    y = y + 3 + answerCard(gc, v.answer, y + 3, acc) + 4
+  end
+  gc:clipRect("reset")
+  local content = y - y0 + 4
+  S.scrollMax = math.max(0, content - (H - top))
+  T.scrollbar(gc, top, H - top, content, S.scroll, acc)
+end
+
+---------------------------------------------------------------- graph, formula, teach, compare
+local function graph(gc)
+  local W, H, PAD = T.W(), T.H(), T.PAD
+  local acc = accentOf(S.solverId)
+  T.titleBar(gc, { S.res.title, "graph" }, acc, "esc back")
+  G.draw(gc, S.res.graph, S.gview, 0, T.BAR, W, H - T.BAR - 13, acc)
+  T.font(gc, 9); T.col(gc, T.MUTED)
+  gc:drawString("arrows move   + - zoom", PAD, H - 12, "top")
+end
+
+local function formula(gc)
+  local W, PAD = T.W(), T.PAD
+  local acc = accentOf(S.solverId)
+  T.titleBar(gc, { S.res.title, "formulas" }, acc, "esc back")
+  local s = S.solverId and C.byId(S.solverId)
+  local list = S.res.formula or (s and s.formula)
+  local y = T.BAR + 6
+  if not list or #list == 0 then
+    T.para(gc, "No formula for this one. Open the steps (enter) to see each move.", PAD, y, W - 2 * PAD, T.MUTED, 10)
+    return
+  end
+  for _, fx in ipairs(list) do
+    local name, m = fx:match("^(.-):%s*(.*)$")
+    if not name or name:find("[=/%^]") then name, m = nil, fx end
+    if name then
+      T.font(gc, 9); T.col(gc, T.MUTED)
+      gc:drawString(name, PAD, y, "top")
+      y = y + 12
+    end
+    local L = MD.layout(gc, m, F().answer, false, W - 2 * PAD - 12)
+    T.box(gc, PAD, y, W - 2 * PAD, L.h + 8, acc)
+    MD.draw(gc, L, PAD + 6, y + 4, { color = T.TEXT })
+    y = y + L.h + 14
+  end
+end
+
+local function teach(gc)
+  local W, H, PAD = T.W(), T.H(), T.PAD
+  local f = F()
+  local acc = accentOf(S.solverId)
+  local tp = S.teach
+  local page = tp.pages[tp.page]
+  T.titleBar(gc, { "Teach " .. tp.page .. "/" .. #tp.pages, page.title }, acc, "esc done")
+  local top = T.BAR + 2
+  gc:clipRect("set", 0, top, W, H - top - 13)
+  local y = top + 4 - S.scroll
+  local y0 = y
+  local w = W - 2 * PAD - 4
+  for _, it in ipairs(page.items) do
+    if it.k == "text" then y = T.para(gc, it.s, PAD, y, w, T.TEXT, f.text) + 2
+    elseif it.k == "head" then
+      T.font(gc, f.text, "b"); T.col(gc, acc); gc:drawString(it.s, PAD, y, "top"); y = y + f.text + 6
+    elseif it.k == "math" then
+      local L = MD.layout(gc, it.s, f.math, false, w)
+      MD.draw(gc, L, PAD + 4, y, { color = T.TEXT }); y = y + L.h + 6
+    elseif it.k == "step" then
+      T.font(gc, f.text, "b"); T.col(gc, acc)
+      gc:drawString(it.n .. ". " .. it.label, PAD, y, "top"); y = y + f.text + 5
+      local L = MD.layout(gc, it.math or "", f.math, false, w - 8)
+      MD.draw(gc, L, PAD + 8, y, { color = T.TEXT }); y = y + L.h + 3
+      if it.why then y = T.para(gc, it.why, PAD + 8, y, w - 8, T.MUTED, f.small) end
+      if it.keys then y = T.para(gc, "Calculator: type " .. it.keys .. " then enter", PAD + 8, y, w - 8, T.dim(acc, 0.85), f.small) end
+      y = y + 5
+    end
+  end
+  gc:clipRect("reset")
+  local content = y - y0
+  S.scrollMax = math.max(0, content - (H - top - 13))
+  T.scrollbar(gc, top, H - top - 13, content, S.scroll, acc)
+  T.font(gc, 9); T.col(gc, T.MUTED)
+  gc:drawString("enter/right next   left back   up/down scroll", PAD, H - 12, "top")
+end
+
+local function compare(gc)
+  local W, PAD = T.W(), T.PAD
+  local acc = accentOf(S.solverId)
+  T.titleBar(gc, { S.res.title, "compare" }, acc, "esc back")
+  local y = T.BAR + 6
+  y = T.para(gc, "Type your answer, then enter:", PAD, y, W - 2 * PAD, T.MUTED, 10)
+  y = y + editBox(gc, S.cmp.ed, PAD, y + 2, W - 2 * PAD, true, acc, nil, 11) + 6
+  y = preview(gc, S.cmp.ed.text, PAD, y, W - 2 * PAD)
+  if S.cmp.msg then
+    y = T.para(gc, (S.cmp.same and "Match: " or "No match: ") .. S.cmp.msg, PAD, y + 4, W - 2 * PAD, S.cmp.same and T.OK or T.BAD, 10)
+  end
+end
+
+---------------------------------------------------------------- settings, about, news, help
+local function settings(gc)
+  local W, PAD = T.W(), T.PAD
+  T.titleBar(gc, { "Solvr", "Settings" }, T.ACCENT, "esc back")
+  local y = T.BAR + 5
+  for i, row in ipairs(S.SETTINGS) do
+    local sel = i == S.ssel
+    if sel then T.box(gc, PAD - 2, y - 2, W - 2 * PAD + 4, 18, T.ACCENT) end
+    T.font(gc, 10, "b"); T.col(gc, T.ACCENT); gc:drawString(tostring(i), PAD + 2, y, "top")
+    T.font(gc, 10); T.col(gc, T.TEXT); gc:drawString(row.name, PAD + 16, y, "top")
+    local val = row.opts[S.settingGet(row)]
+    local s = sel and ("< " .. val .. " >") or val
+    T.col(gc, sel and T.ACCENT or T.MUTED)
+    gc:drawString(s, W - PAD - 4 - gc:getStringWidth(s), y, "top")
+    hitArea(PAD - 2, y - 2, W - 2 * PAD + 4, 18, { row = i })
+    y = y + 20
+  end
+  T.font(gc, 9); T.col(gc, T.MUTED)
+  gc:drawString("left/right or number to change", PAD, T.H() - 12, "top")
+end
+
+local function about(gc)
+  local W, PAD = T.W(), T.PAD
+  T.titleBar(gc, { "Solvr", "About" }, T.ACCENT, "esc back")
+  local y = T.BAR + 8
+  T.font(gc, 16, "b")
+  local x = PAD
+  for i, c in ipairs({ "S", "o", "l", "v", "r" }) do
+    T.col(gc, C.groups[(i - 1) * 2 + 1].color)
+    gc:drawString(c, x, y, "top")
+    x = x + gc:getStringWidth(c)
+  end
+  T.font(gc, 10); T.col(gc, T.MUTED); gc:drawString("v" .. C.VERSION, x + 6, y + 6, "top")
+  y = y + 26
+  local lines = {
+    { "by James Thiessen (TheGeneral4757)", T.TEXT },
+    { "Copyright (c) 2026 - GPL-3.0", T.TEXT },
+    { "github.com/TheGeneral4757/solvr", T.ACCENT },
+    { "Built " .. B.date .. ", commit " .. B.commit, T.MUTED },
+    { #C.solvers .. " solvers, " .. B.tests .. " tests passed", T.MUTED },
+  }
+  for _, l in ipairs(lines) do y = T.para(gc, l[1], PAD, y, W - 2 * PAD, l[2], 10) + 2 end
+  T.font(gc, 9); T.col(gc, T.MUTED)
+  gc:drawString("enter: what's new", PAD, T.H() - 12, "top")
+end
+
+local function scrollText(gc, crumbs, items, footer)
+  local W, H, PAD = T.W(), T.H(), T.PAD
+  T.titleBar(gc, crumbs, T.ACCENT, "esc back")
+  local top = T.BAR + 2
+  local bottom = footer and H - 13 or H
+  gc:clipRect("set", 0, top, W, bottom - top)
+  local y = top + 4 - S.scroll
+  local y0 = y
+  for _, it in ipairs(items) do
+    if it.head then
+      T.font(gc, 10, "b"); T.col(gc, it.color or T.ACCENT); gc:drawString(it.head, PAD, y, "top"); y = y + 15
+    elseif it.key then
+      T.font(gc, 9, "b"); T.col(gc, T.TEXT); gc:drawString(it.key, PAD + 2, y, "top")
+      y = T.para(gc, it.text, PAD + 78, y, W - 2 * PAD - 84, T.MUTED, 9, "r", 12)
+    else
+      y = T.para(gc, it.text, PAD, y, W - 2 * PAD - 4, it.color or T.TEXT, 9, "r", 12) + 1
+    end
+  end
+  gc:clipRect("reset")
+  S.scrollMax = math.max(0, y - y0 - (bottom - top) + 6)
+  T.scrollbar(gc, top, bottom - top, y - y0 + 6, S.scroll)
+  if footer then T.font(gc, 9); T.col(gc, T.MUTED); gc:drawString(footer, PAD, H - 12, "top") end
+end
+
+local function news(gc)
+  local items = { { head = "What's new in v" .. C.VERSION } }
+  for _, l in ipairs(B.news) do items[#items + 1] = { text = "- " .. l } end
+  scrollText(gc, { "About", "What's new" }, items)
+end
+
+local HELP = {
+  home = { tip = "Press a number to pick a topic and fill in boxes, or tab to type a problem the worksheet way.",
+    keys = { { "1-9, 0", "open a topic" }, { "tab", "type in the box" }, { "enter", "solve" }, { "up/down", "recent (or history while typing)" },
+      { "ctrl+del", "clear the box" }, { "esc", "leave the box / undo a picked solver" }, { "menu", "every solver, settings, about" } } },
+  group = { tip = "Pick what the problem asks for.", keys = { { "1-9, 0", "open that one" }, { "up/down", "move" }, { "enter", "open" }, { "esc", "back" } } },
+  form = { tip = "Fill each box with numbers. Use (-) for negatives and / for fractions. Type ans to reuse the last answer.",
+    keys = { { "enter", "next box, solve on the last" }, { "space ,", "next box" }, { "up/down", "move between boxes" }, { "1-4", "pick a sign or choice" },
+      { "ctrl+del", "clear this box" }, { "esc", "back" } } },
+  pick = { tip = "Your input fits more than one problem type. Pick the one the question asks.", keys = { { "1-6", "pick" }, { "enter", "pick the highlighted one" } } },
+  result = { tip = "The answer is in the box. Press enter for the work.",
+    keys = { { "enter", "show steps" }, { "1", "explain on/off" }, { "3", "formula card" }, { "4", "copy answer" }, { "5", "teach me" },
+      { "6", "compare my answer" }, { "7", "graph" }, { "0", "edit and solve again" }, { "left/right", "other form or method" },
+      { "tab", "steps all at once / one at a time" }, { "( )", "other problems (when you typed several)" }, { "letters", "start a new problem" } } },
+  graph = { tip = "The graph fits the important points. Move around to see more.", keys = { { "arrows", "move" }, { "+ -", "zoom in / out" }, { "esc", "back" } } },
+  teach = { tip = "A short lesson with your numbers.", keys = { { "enter right", "next page" }, { "left", "previous page" }, { "esc", "back" } } },
+  compare = { tip = "Type the answer you got. Different forms of the same answer count as a match.", keys = { { "enter", "check" }, { "esc", "back" } } },
+  settings = { tip = "Settings are saved with the document.", keys = { { "up/down", "pick a setting" }, { "left/right", "change it" } } },
+}
+HELP.steps = HELP.result
+HELP.formula = HELP.result
+
+local function help(gc)
+  local prev = S.stack[#S.stack]
+  local which = prev and prev.mode or "home"
+  local h = HELP[which] or HELP.home
+  local items = { { text = h.tip }, { head = "Keys" } }
+  for _, k in ipairs(h.keys) do items[#items + 1] = { key = k[1], text = k[2] } end
+  scrollText(gc, { "Help", which }, items, "? again: full guide with examples")
+end
+
+local function guide(gc)
+  local items = { { head = "Type it like the worksheet" },
+    { text = "Points: (-8,5) (-4,0) or just -8 5 -4 0. Fractions: 3/4. Negatives: the (-) key. Words like parallel, factor, vertex help it choose." },
+    { text = "Several problems: separate them with ; and flip with ( )." } }
+  for _, g in ipairs(C.groups) do
+    if #g.list > 0 then
+      items[#items + 1] = { head = g.key .. "  " .. g.name, color = g.color }
+      for _, s in ipairs(g.list) do
+        items[#items + 1] = { text = s.name .. (s.example and (":  " .. s.example) or ""), color = T.TEXT }
+      end
+    end
+  end
+  items[#items + 1] = { head = "Shortcut words" }
+  items[#items + 1] = { text = "slope line par perp std si int for ineq sys vtx disc cs qf fac exp simp div syn rat rad dom inv comp table" }
+  scrollText(gc, { "Help", "Guide" }, items)
+end
+
+---------------------------------------------------------------- dispatch
+local SCREENS = {
+  splash = splash, home = home, group = group, form = form, pick = pick, result = result, steps = steps,
+  graph = graph, formula = formula, teach = teach, compare = compare, settings = settings, about = about,
+  news = news, help = help, guide = guide,
+}
+
+function SC.paint(gc)
+  hits = {}
+  T.col(gc, T.BG); gc:fillRect(0, 0, T.W(), T.H())
+  local f = SCREENS[S.mode] or home
+  local ok, err = pcall(f, gc)
+  if not ok then
+    gc:clipRect("reset")
+    T.para(gc, "Screen error: " .. tostring(err), T.PAD, T.BAR + 4, T.W() - 2 * T.PAD, T.BAD, 9)
+    if SOLVR_TEST then error(err, 0) end
+  end
+end
+
+return SC

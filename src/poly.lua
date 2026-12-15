@@ -168,24 +168,32 @@ end
 function P.lead(a) return P.sorted(a)[1] end
 
 ---------------------------------------------------------------- parser
+local SQRT = "\226\136\154"
+-- Character position of the last parse error (for highlighting), or nil.
+P.errPos = nil
+
 local function tokenize(s)
   local toks, i = {}, 1
   while i <= #s do
     local c = s:sub(i, i)
     if c:match("%s") then
       i = i + 1
+    elseif s:sub(i, i + 2) == SQRT then
+      toks[#toks + 1] = { k = "sqrt", at = i }
+      i = i + 3
     else
       local num = s:match("^%d*%.?%d+", i)
       if num and num ~= "" then
-        toks[#toks + 1] = { k = "num", v = num }
+        toks[#toks + 1] = { k = "num", v = num, at = i }
         i = i + #num
       elseif c:match("%a") then
-        toks[#toks + 1] = { k = "var", v = c }
+        toks[#toks + 1] = { k = "var", v = c, at = i }
         i = i + 1
-      elseif c:match("[%+%-%*/%^%(%)]") then
-        toks[#toks + 1] = { k = c }
+      elseif c:match("[%+%-%*/%^%(%)|]") then
+        toks[#toks + 1] = { k = c, at = i }
         i = i + 1
       else
+        P.errPos = i
         error("unexpected '" .. c .. "'", 0)
       end
     end
@@ -194,24 +202,39 @@ local function tokenize(s)
 end
 
 function P.parse(s)
+  P.errPos = nil
   local toks, pos = tokenize(s), 1
+  local absDepth = 0
   local function peek() return toks[pos] and toks[pos].k end
   local function take() pos = pos + 1; return toks[pos - 1] end
-  local expr, unary
+  local function fail(msg, t)
+    P.errPos = t and t.at or #s + 1
+    error(msg, 0)
+  end
+  local expr, unary, power
   local function atom()
     local t = take()
-    if not t then error("expression ends early", 0) end
+    if not t then fail("expression ends early") end
     if t.k == "num" then return { "num", F.parse(t.v) } end
     if t.k == "var" then return { "var", t.v } end
     if t.k == "(" then
       local e = expr()
-      if peek() ~= ")" then error("missing )", 0) end
+      if peek() ~= ")" then fail("missing )", t) end
       take()
       return { "paren", e }
     end
-    error("unexpected '" .. t.k .. "'", 0)
+    if t.k == "sqrt" then return { "sqrt", atom() } end
+    if t.k == "|" then
+      absDepth = absDepth + 1
+      local e = expr()
+      if peek() ~= "|" then fail("missing closing |", t) end
+      take()
+      absDepth = absDepth - 1
+      return { "abs", e }
+    end
+    fail("unexpected '" .. t.k .. "'", t)
   end
-  local function power()
+  power = function()
     local a = atom()
     if peek() == "^" then
       take()
@@ -231,7 +254,7 @@ function P.parse(s)
       if k == "*" or k == "/" then
         take()
         a = { k == "*" and "mul" or "div", a, unary() }
-      elseif k == "num" or k == "var" or k == "(" then
+      elseif k == "num" or k == "var" or k == "(" or k == "sqrt" or (k == "|" and absDepth == 0) then
         a = { "mul", a, power() }
       else
         return a
@@ -246,10 +269,84 @@ function P.parse(s)
     end
     return a
   end
-  if #toks == 0 then error("nothing to read", 0) end
+  if #toks == 0 then fail("nothing to read") end
   local e = expr()
-  if pos <= #toks then error("unexpected '" .. toks[pos].k .. "'", 0) end
+  if pos <= #toks then fail("unexpected '" .. toks[pos].k .. "'", toks[pos]) end
   return e
+end
+
+-- Numeric value of an AST (sqrt of a negative gives nan).
+function P.evalAst(e, env)
+  local k = e[1]
+  if k == "num" then return F.num(e[2]) end
+  if k == "var" then
+    local v = env and env[e[2]]
+    if v == nil then error("no value for " .. e[2], 0) end
+    return v
+  end
+  if k == "paren" then return P.evalAst(e[2], env) end
+  if k == "neg" then return -P.evalAst(e[2], env) end
+  if k == "sqrt" then local v = P.evalAst(e[2], env); return v < 0 and 0 / 0 or math.sqrt(v) end
+  if k == "abs" then return math.abs(P.evalAst(e[2], env)) end
+  local a, b = P.evalAst(e[2], env), P.evalAst(e[3], env)
+  if k == "add" then return a + b end
+  if k == "sub" then return a - b end
+  if k == "mul" then return a * b end
+  if k == "div" then return a / b end
+  if k == "pow" then return a ^ b end
+end
+
+-- Variables used in an AST, sorted.
+function P.astVars(e, s)
+  local top = not s
+  s = s or {}
+  if e[1] == "var" then s[e[2]] = true
+  else for i = 2, #e do if type(e[i]) == "table" and e[i][1] then P.astVars(e[i], s) end end end
+  if not top then return s end
+  local l = {}
+  for n in pairs(s) do l[#l + 1] = n end
+  table.sort(l)
+  return l
+end
+
+-- Plain text of an AST, written the way it was typed.
+function P.astText(e)
+  local k = e[1]
+  if k == "num" then return tostring(e[2]) end
+  if k == "var" then return e[2] end
+  if k == "paren" then return "(" .. P.astText(e[2]) .. ")" end
+  if k == "neg" then return "-" .. P.astText(e[2]) end
+  if k == "sqrt" then return SQRT .. P.astText(e[2]) end
+  if k == "abs" then return "|" .. P.astText(e[2]) .. "|" end
+  if k == "add" then return P.astText(e[2]) .. " + " .. P.astText(e[3]) end
+  if k == "sub" then return P.astText(e[2]) .. " - " .. P.astText(e[3]) end
+  if k == "mul" then
+    local a, b = P.astText(e[2]), P.astText(e[3])
+    return a .. (b:match("^[%d%-]") and "*" or "") .. b
+  end
+  if k == "div" then return P.astText(e[2]) .. "/" .. P.astText(e[3]) end
+  if k == "pow" then return P.astText(e[2]) .. "^" .. P.astText(e[3]) end
+end
+
+-- Long division of one-variable polynomials: q, r with a = b*q + r.
+-- Also returns the rows a worked long division shows: { {qterm, product, remainder}, ... }.
+function P.divmod(a, b, var)
+  local bl = P.lead(b)
+  if not bl then error("division by zero", 0) end
+  local db = bl.v[var] or 0
+  local q, r, rows = new(), a, {}
+  local guard = 0
+  while not P.isZero(r) and P.degree(r, var) >= db and guard < 40 do
+    guard = guard + 1
+    local rl = P.lead(r)
+    local d = (rl.v[var] or 0) - db
+    local t = P.term(rl.c / bl.c, d > 0 and { [var] = d } or {})
+    local prod = P.mul(t, b)
+    q = P.add(q, t)
+    r = P.sub(r, prod)
+    rows[#rows + 1] = { t, prod, r }
+  end
+  return q, r, rows
 end
 
 local function constOf(p, what)
@@ -278,6 +375,8 @@ function P.fromAst(e)
     return P.scale(P.fromAst(e[2]), F.new(1) / c)
   end
   if k == "pow" then return P.powi(P.fromAst(e[2]), expOf(P.fromAst(e[3]))) end
+  if k == "sqrt" then error("can't simplify a square root here", 0) end
+  if k == "abs" then error("can't simplify |...| here", 0) end
 end
 
 -- Distribute without combining like terms: list of {c, v} in written order.

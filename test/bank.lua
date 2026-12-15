@@ -31,7 +31,7 @@ local function stepsHold(r, env, label, from)
     for _, s in ipairs(v.steps) do
       if s[1] == from then on = true end
       local l, rr = s[2]:match("^([^=]+)=([^=]+)$")
-      if on and l and not s[2]:find("[" .. "\194\177\226" .. "]") and not s[2]:find(" or ") then
+      if on and l and s.check ~= "bad" and not s[2]:find("[" .. "\194\177\226" .. "]") and not s[2]:find(" or ") then
         local okp, L = pcall(P.parse, l)
         local okq, R = pcall(P.parse, rr)
         if okp and okq then

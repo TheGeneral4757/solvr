@@ -1,24 +1,21 @@
--- TI-Nspire screen, keys, touchpad, menus and save/restore.
+-- Solvr: state, solving flow, keys, touchpad, menu and save/restore. Drawing is in screens.lua.
 local C = req("core")
 local I = req("input")
-
-local BLUE, LIGHT, SEL = { 31, 78, 140 }, { 214, 230, 248 }, { 190, 215, 245 }
-local GRAY, RED, ORANGE, BLACK = { 110, 110, 110 }, { 190, 40, 40 }, { 190, 100, 0 }, { 0, 0, 0 }
-local BAR, PAD = 20, 6
-
-local S = {
-  mode = "input", text = "", cur = 0, hist = {}, hi = 0,
-  err = nil, forced = nil, list = nil, sel = 1,
-  res = nil, var = 1, scroll = 0, one = false, shown = 0, help = 0, last = nil,
-}
+local G = req("graph")
+local TE = req("teach")
+local CM = req("compare")
+local MD = req("mathdraw")
+local SC = req("screens")
+local S = req("state")
 
 local function redraw() platform.window:invalidate() end
-local function W() return platform.window:width() end
-local function H() return platform.window:height() end
-local function color(gc, c) gc:setColorRGB(c[1], c[2], c[3]) end
-local function font(gc, size, style) gc:setFont("sansserif", style or "r", size) end
 
----------------------------------------------------------------- text helpers
+---------------------------------------------------------------- text editing
+-- An editor is { text, cur }. Handles UTF-8, calculator symbols and auto-closing brackets.
+local NORM = {
+  ["\226\136\146"] = "-", ["\195\151"] = "*", ["\194\183"] = "*", ["\195\183"] = "/",
+  ["\194\178"] = "^2", ["\194\179"] = "^3", ["\226\136\154"] = "sqrt",
+}
 local function prevPos(s, i)
   if i <= 0 then return 0 end
   i = i - 1
@@ -31,49 +28,76 @@ local function nextPos(s, i)
   while i < #s and s:byte(i + 1) >= 128 and s:byte(i + 1) < 192 do i = i + 1 end
   return i
 end
-
-local NORM = {
-  ["\226\136\146"] = "-", ["\195\151"] = "*", ["\194\183"] = "*", ["\195\183"] = "/",
-  ["\194\178"] = "^2", ["\194\179"] = "^3",
-}
-local function insert(ch)
-  ch = NORM[ch] or ch
-  S.text = S.text:sub(1, S.cur) .. ch .. S.text:sub(S.cur + 1)
-  S.cur = S.cur + #ch
-  S.err = nil
+local function edInsert(ed, ch)
+  ch = NORM[ch] or ch:gsub("\226\136\154", "sqrt")
+  local nextCh = ed.text:sub(ed.cur + 1, ed.cur + 1)
+  if ch == ")" and nextCh == ")" then ed.cur = ed.cur + 1; return end
+  if ch == "|" and nextCh == "|" then ed.cur = ed.cur + 1; return end
+  local close = ""
+  if ch:sub(-1) == "(" then close = ")" end
+  if ch == "|" and select(2, ed.text:gsub("|", "")) % 2 == 0 then close = "|" end
+  ed.text = ed.text:sub(1, ed.cur) .. ch .. close .. ed.text:sub(ed.cur + 1)
+  ed.cur = ed.cur + #ch
 end
+local function edBack(ed)
+  if ed.cur <= 0 then return end
+  local p = prevPos(ed.text, ed.cur)
+  local gone, nxt = ed.text:sub(p + 1, ed.cur), ed.text:sub(ed.cur + 1, ed.cur + 1)
+  local extra = ((gone == "(" and nxt == ")") or (gone == "|" and nxt == "|")) and 1 or 0
+  ed.text = ed.text:sub(1, p) .. ed.text:sub(ed.cur + 1 + extra)
+  ed.cur = p
+end
+S.prevPos, S.nextPos = prevPos, nextPos
 
--- Word-wrap text to a pixel width.
-local function wrap(gc, text, width)
-  if gc:getStringWidth(text) <= width then return { text } end
-  local lines, line = {}, ""
-  for word in text:gmatch("%S+") do
-    local try = line == "" and word or (line .. " " .. word)
-    if gc:getStringWidth(try) > width and line ~= "" then
-      lines[#lines + 1] = line
-      line = word
-    else
-      line = try
-    end
+---------------------------------------------------------------- settings / prefs
+local PREF_LABELS = {
+  lineForm = { "Slope-intercept", "Standard", "Point-slope" },
+  sysMethod = { nil, "Substitution", "Elimination" },
+  quadMethod = { nil, "Factoring", "Quadratic formula", "Completing the square" },
+}
+local function pickVariant(res, label)
+  for i, v in ipairs(res.variants) do if v.label == label then return i end end
+end
+local function applyPrefs(res)
+  if res.hinted then return res.default or 1 end
+  local st = S.settings
+  local d = res.default or 1
+  for key, labels in pairs(PREF_LABELS) do
+    local l = labels[st[key]]
+    local i = l and pickVariant(res, l)
+    if i then d = i end
   end
-  if line ~= "" then lines[#lines + 1] = line end
-  return lines
+  if st.numbers == 2 then d = pickVariant(res, "Decimal") or d end
+  return d
 end
 
 ---------------------------------------------------------------- solving
 local function variant() return S.res and S.res.variants[S.var] end
+S.variant = variant
+
+local function lastValue()
+  local v = S.lastAnswer
+  if not v then return nil end
+  return v:match("=%s*([^=,]+)$") or v
+end
 
 local function fallback(ctx, why)
   if not math.evalStr then return nil end
   local cmd
-  if #ctx.eqs == 1 then
-    local vars = I.eqVars(ctx.eqs[1])
-    local v = ctx.solvefor or (#vars == 1 and vars[1]) or "y"
-    cmd = "solve(" .. ctx.eqs[1].text .. "," .. v .. ")"
-  elseif #ctx.eqs == 2 then
-    cmd = "solve(" .. ctx.eqs[1].text .. " and " .. ctx.eqs[2].text .. ",{x,y})"
-  elseif #ctx.exprs == 1 then
-    cmd = (ctx.hints.factor and "factor(" or (ctx.hints.expand or ctx.hints.simplify) and "expand(" or "factor(") .. ctx.exprs[1].text .. ")"
+  local eqs = {}
+  for _, e in ipairs(ctx.eqs) do eqs[#eqs + 1] = e.text end
+  for _, e in ipairs(ctx.aeqs) do eqs[#eqs + 1] = e.text end
+  local exprs = {}
+  for _, e in ipairs(ctx.exprs) do exprs[#exprs + 1] = e.text end
+  for _, e in ipairs(ctx.aexprs) do exprs[#exprs + 1] = e.text end
+  local function cas(t) return (t:gsub("\226\136\154", "sqrt")) end
+  if #eqs == 1 then
+    local v = ctx.solvefor or (eqs[1]:find("x") and "x") or (eqs[1]:match("%a")) or "x"
+    cmd = "solve(" .. cas(eqs[1]) .. "," .. v .. ")"
+  elseif #eqs == 2 then
+    cmd = "solve(" .. cas(eqs[1]) .. " and " .. cas(eqs[2]) .. ",{x,y})"
+  elseif #exprs == 1 then
+    cmd = (ctx.hints.factor and "factor(" or (ctx.hints.expand or ctx.hints.simplify) and "expand(" or "factor(") .. cas(exprs[1]) .. ")"
   else
     return nil
   end
@@ -85,10 +109,27 @@ local function fallback(ctx, why)
   }
 end
 
+local function remember(id)
+  if not id then return end
+  for i = #S.recent, 1, -1 do if S.recent[i] == id then table.remove(S.recent, i) end end
+  table.insert(S.recent, 1, id)
+  while #S.recent > 5 do table.remove(S.recent) end
+  for k, w in pairs(S.memory) do S.memory[k] = w * 0.8 end
+  S.memory[id] = (S.memory[id] or 0) + 10
+end
+
 local function show(res, text, id)
-  S.res, S.var, S.scroll, S.shown = res, res.default or 1, 0, 0
+  S.res, S.scroll, S.shown = res, 0, 0
+  S.var = applyPrefs(res)
+  S.solverId = id
   S.mode = "result"
-  S.last = { text = text, id = id, var = S.var }
+  S.explain = S.settings.explain
+  S.one = S.settings.stepMode == 2
+  S.last = { text = text, id = id }
+  S.rawText = text
+  local v = variant()
+  if v then S.lastAnswer = v.answer end
+  remember(id)
 end
 
 local function runSolver(s, ctx, text)
@@ -103,38 +144,159 @@ end
 local function addHistory(text)
   for i = #S.hist, 1, -1 do if S.hist[i] == text then table.remove(S.hist, i) end end
   S.hist[#S.hist + 1] = text
-  while #S.hist > 25 do table.remove(S.hist, 1) end
+  while #S.hist > 30 do table.remove(S.hist, 1) end
   S.hi = 0
 end
 
-local function solve()
-  local text = S.text
+-- Solve one problem text. forced = solver id or nil. Returns true when a screen changed.
+local function solveText(text, forced)
+  local lv = lastValue()
+  if lv then text = text:gsub("%f[%a]ans%f[%A]", "(" .. lv .. ")") end
+  local ctx = I.read(text)
+  if forced then
+    local s = C.byId(forced)
+    if s then return runSolver(s, ctx, text) end
+  end
+  local ch = C.choose(ctx, S.memory)
+  if ch.auto then return runSolver(ch.auto, ctx, text) end
+  if ch.list then
+    S.list, S.sel, S.mode, S.ctx, S.ctxText = ch.list, 1, "pick", ctx, text
+    return true
+  end
+  local fb = fallback(ctx, #ctx.errors > 0 and ctx.errors[1] or nil)
+  if fb then show(fb, text, nil); return true end
+  S.err = #ctx.errors > 0 and ("Couldn't read that: " .. ctx.errors[1]) or "Not sure what to do - try menu to pick a solver"
+  return false
+end
+
+-- Smart box: one problem, or several separated by ';' when the whole thing isn't one problem.
+local function solveBox()
+  local text = S.box.text
   if not text:find("%S") then return end
   addHistory(text)
-  local ctx = I.read(text)
-  if S.forced then
-    local s = C.byId(S.forced)
-    S.forced = nil
-    runSolver(s, ctx, text)
-    return
+  S.err = nil
+  S.multi = nil
+  local forced = S.forced
+  S.forced = nil
+  S.origin = { kind = "box", text = text, forced = forced }
+  if not forced and text:find(";") then
+    local ctx = I.read(text)
+    if not C.choose(ctx).auto and not C.choose(ctx).list then
+      local parts = {}
+      for p in (text .. ";"):gmatch("([^;]*);") do if p:find("%S") then parts[#parts + 1] = p end end
+      if #parts > 1 then
+        S.multi = { parts = parts, i = 1 }
+        solveText(parts[1])
+        return
+      end
+    end
   end
-  local ch = C.choose(ctx)
-  if ch.auto then
-    runSolver(ch.auto, ctx, text)
-  elseif ch.list then
-    S.list, S.sel, S.mode, S.ctx, S.ctxText = ch.list, 1, "pick", ctx, text
-  else
-    local fb = fallback(ctx, #ctx.errors > 0 and ctx.errors[1] or nil)
-    if fb then show(fb, text, nil)
-    else S.err = #ctx.errors > 0 and ("Couldn't read that: " .. ctx.errors[1]) or "Not sure what to do - try menu to pick a solver" end
+  solveText(text, forced)
+end
+S.solveBox = solveBox
+
+local function multiGo(d)
+  local m = S.multi
+  if not m then return end
+  local i = m.i + d
+  if i < 1 or i > #m.parts then return end
+  m.i = i
+  if not solveText(m.parts[i]) then
+    S.res = { title = "Problem " .. i, variants = { { label = "", answer = S.err or "Couldn't solve", steps = {} } } }
+    S.var, S.mode, S.err = 1, "result", nil
   end
 end
 
-local function pickChosen(i)
-  local s = S.list[i]
-  if not s then return end
-  S.mode = "input"
-  runSolver(s, S.ctx, S.ctxText)
+---------------------------------------------------------------- navigation
+local function go(mode) S.mode = mode; S.scroll = 0 end
+local function push(mode)
+  S.stack[#S.stack + 1] = { mode = S.mode, scroll = S.scroll }
+  go(mode)
+end
+local function pop()
+  local t = table.remove(S.stack)
+  if t then S.mode, S.scroll = t.mode, t.scroll else go("home") end
+end
+
+local function openGroup(i)
+  S.group, S.gsel = i, 1
+  go("group")
+end
+
+local function openSolver(s)
+  S.err = nil
+  if s.form then
+    local vals = S.forms[s.id] or {}
+    S.forms[s.id] = vals
+    S.form = { id = s.id, idx = 1, vals = vals, ed = { text = vals[s.form.fields[1].k] or "", cur = 0 } }
+    S.form.ed.cur = #S.form.ed.text
+    go("form")
+  else
+    S.forced = s.id
+    S.box.text, S.box.cur = "", 0
+    S.focus = true
+    go("home")
+  end
+end
+S.openSolver = openSolver
+
+local function formField() return C.byId(S.form.id).form.fields[S.form.idx] end
+local function formStore() local f = formField(); if f.kind == "num" or f.kind == "expr" or not f.kind then S.form.vals[f.k] = S.form.ed.text end end
+local function formMove(d)
+  local fields = C.byId(S.form.id).form.fields
+  formStore()
+  local i = S.form.idx + d
+  if i < 1 or i > #fields then return false end
+  S.form.idx = i
+  local t = S.form.vals[fields[i].k]
+  S.form.ed = { text = type(t) == "string" and t or "", cur = type(t) == "string" and #t or 0 }
+  return true
+end
+local function formSolve()
+  formStore()
+  local s = C.byId(S.form.id)
+  for _, f in ipairs(s.form.fields) do
+    local v = S.form.vals[f.k]
+    if (v == nil or v == "") and not f.optional then
+      S.err = "Fill in " .. f.label
+      return
+    end
+  end
+  local ok, text = pcall(s.form.build, S.form.vals)
+  if not ok then S.err = tostring(text); return end
+  S.err = nil
+  S.multi = nil
+  S.origin = { kind = "form", id = s.id }
+  addHistory(text)
+  solveText(text, s.id)
+end
+S.formSolve = formSolve
+
+local OVERLAY = { help = 1, guide = 1, formula = 1, graph = 1, teach = 1, compare = 1, settings = 1, about = 1, news = 1 }
+local function back()
+  local m = S.mode
+  if OVERLAY[m] then pop()
+  elseif m == "steps" then go("result")
+  elseif m == "result" then
+    if S.origin and S.origin.kind == "form" and S.form then go("form")
+    else go("home") end
+  elseif m == "form" then go(S.group and "group" or "home")
+  elseif m == "group" or m == "pick" then go("home")
+  elseif m == "home" then
+    if S.forced then S.forced = nil
+    elseif S.focus then S.focus = false end
+  end
+end
+
+local function editProblem()
+  if S.origin and S.origin.kind == "form" and S.form then go("form")
+  else
+    S.box.text = S.origin and S.origin.text or S.rawText or ""
+    S.box.cur = #S.box.text
+    S.forced = S.origin and S.origin.forced
+    S.focus = true
+    go("home")
+  end
 end
 
 local function copyAnswer()
@@ -142,395 +304,429 @@ local function copyAnswer()
   if v and clipboard then clipboard.addText(v.answer) end
 end
 
+local function stepMax() local v = variant(); return v and #v.steps or 0 end
+
+local function startCompare()
+  S.cmp = { ed = { text = "", cur = 0 }, msg = nil }
+  push("compare")
+end
+
+local function openGraph()
+  if not (S.res and S.res.graph) then S.flash = "No graph for this one"; return end
+  S.gview = { win = G.fit(S.res.graph) }
+  push("graph")
+end
+
+local function openTeach()
+  local v = variant()
+  if not v then return end
+  S.teach = { pages = TE.build(S.res, v, S.solverId and C.byId(S.solverId), S.rawText), page = 1 }
+  push("teach")
+end
+
+---------------------------------------------------------------- settings
+local SETTINGS = {
+  { k = "lineForm", name = "Line form", opts = { "Slope-intercept", "Standard", "Point-slope" } },
+  { k = "numbers", name = "Numbers", opts = { "Fractions", "Decimals" } },
+  { k = "explain", name = "Steps open in", opts = { "Answer-key", "Explain" }, bool = true },
+  { k = "stepMode", name = "Step mode", opts = { "All at once", "One at a time" } },
+  { k = "size", name = "Font size", opts = { "Small", "Normal", "Large" } },
+  { k = "sysMethod", name = "Systems method", opts = { "Auto", "Substitution", "Elimination" } },
+  { k = "quadMethod", name = "Quadratic method", opts = { "Auto", "Factor", "Formula", "Complete square" } },
+}
+S.SETTINGS = SETTINGS
+local function settingGet(row)
+  local v = S.settings[row.k]
+  if row.bool then return v and 2 or 1 end
+  return v
+end
+local function settingCycle(row, d)
+  local n = #row.opts
+  local i = (settingGet(row) - 1 + d) % n + 1
+  if row.bool then S.settings[row.k] = i == 2 else S.settings[row.k] = i end
+  if row.k == "size" then MD.clearCache() end
+end
+S.settingGet = settingGet
+
 ---------------------------------------------------------------- menu
 local function buildMenu()
   local menu = {}
   for _, g in ipairs(C.groups) do
-    local entry = { g.name }
-    for _, s in ipairs(g.list) do
-      entry[#entry + 1] = { s.name, function()
-        S.forced = s.id
-        if S.text:find("%S") then S.mode = "input"; solve() else S.mode = "input" end
-        redraw()
-      end }
+    if #g.list > 0 then
+      local entry = { g.key .. " " .. g.name }
+      for _, s in ipairs(g.list) do
+        entry[#entry + 1] = { s.name, function()
+          S.stack = {}
+          if S.mode == "home" and S.box.text:find("%S") then S.forced = s.id; solveBox()
+          else
+            S.group = nil
+            for gi, gg in ipairs(C.groups) do if gg == g then S.group = gi end end
+            openSolver(s)
+          end
+          redraw()
+        end }
+      end
+      menu[#menu + 1] = entry
     end
-    menu[#menu + 1] = entry
   end
-  menu[#menu + 1] = { "Solver",
-    { "Help", function() S.mode, S.help = "help", 0; redraw() end },
-    { "Clear history", function() S.hist = {}; redraw() end },
+  menu[#menu + 1] = { "Solvr",
+    { "Home", function() S.stack = {}; go("home"); redraw() end },
+    { "Settings", function() push("settings"); S.ssel = 1; redraw() end },
+    { "Help", function() push("guide"); redraw() end },
+    { "About", function() push("about"); redraw() end },
+    { "Clear history", function() S.hist, S.recent, S.memory = {}, {}, {}; redraw() end },
   }
   toolpalette.register(menu)
   if toolpalette.enableCopy then toolpalette.enableCopy(true) end
   if toolpalette.enablePaste then toolpalette.enablePaste(true) end
 end
 
----------------------------------------------------------------- drawing
-local function titleBar(gc, right)
-  color(gc, BLUE); gc:fillRect(0, 0, W(), BAR)
-  gc:setColorRGB(255, 255, 255); font(gc, 11, "b")
-  gc:drawString("Solver", PAD, 2, "top")
-  if right then
-    font(gc, 9)
-    gc:drawString(right, W() - PAD - gc:getStringWidth(right), 4, "top")
-  end
-end
-
-local HELP = {
-  { "Type it like the worksheet:", true },
-  { "(-8,5) (-4,0)   slope / line through 2 points" },
-  { "2x+y=6 (4,-4)   parallel / perpendicular line" },
-  { "slope 3 (2,1)   line from slope + point" },
-  { "3x+6y=-30   slope-intercept, standard, slope" },
-  { "intercepts 2x+3y=6   x- and y-intercepts" },
-  { "3(x-2)=x+4   solve an equation" },
-  { "x^2+2x=3   quadratic" },
-  { "solve for h A=1/2bh   solve for a letter" },
-  { "y=2x+1, 3x+y=11   system of equations" },
-  { "(x+2)(x+3)   expand" },
-  { "x^2+5x+6   factor" },
-  { "Words like parallel, slope, factor, standard, elimination help it choose." },
-  { "Keys:", true },
-  { "enter   solve / show steps / next step" },
-  { "esc   back, or clear the input" },
-  { "menu   pick a solver yourself" },
-  { "tab   steps: all at once / one at a time" },
-  { "left/right   other form or method" },
-  { "up/down   scroll; history in the input box" },
-  { "ctrl+c   copy the answer" },
-  { "?   this help (when the input box is empty)" },
-}
-
-local function drawHelp(gc)
-  titleBar(gc, "esc back")
-  local y = BAR + 4 - S.help
-  for _, h in ipairs(HELP) do
-    font(gc, h[2] and 10 or 9, h[2] and "b" or "r")
-    color(gc, h[2] and BLUE or BLACK)
-    for _, l in ipairs(wrap(gc, h[1], W() - 2 * PAD)) do
-      if y > BAR - 12 then gc:drawString(l, PAD, y, "top") end
-      y = y + 13
-    end
-    if h[2] then y = y + 1 end
-  end
-  S.helpMax = math.max(0, y + S.help - H() + 4)
-end
-
-local function drawInput(gc)
-  titleBar(gc, "? help")
-  local bx, by, bw, bh = PAD, BAR + 8, W() - 2 * PAD, 24
-  gc:setColorRGB(255, 255, 255); gc:fillRect(bx, by, bw, bh)
-  color(gc, BLUE); gc:drawRect(bx, by, bw, bh)
-  font(gc, 12)
-  local before = S.text:sub(1, S.cur)
-  local inner = bw - 22
-  local off = math.max(0, gc:getStringWidth(before) - inner)
-  gc:clipRect("set", bx + 1, by + 1, bw - 2, bh - 2)
-  color(gc, GRAY); gc:drawString(">", bx + 4 - (off > 0 and 100 or 0), by + 4, "top")
-  color(gc, BLACK); gc:drawString(S.text, bx + 16 - off, by + 4, "top")
-  local cx = bx + 16 - off + gc:getStringWidth(before)
-  color(gc, BLUE); gc:fillRect(cx, by + 4, 2, 16)
-  gc:clipRect("reset")
-
-  local y = by + bh + 8
-  font(gc, 10)
-  if S.forced then
-    color(gc, BLUE)
-    gc:drawString("Using: " .. C.byId(S.forced).name .. "  (esc to undo)", PAD, y, "top")
-    y = y + 15
-  elseif S.text:find("%S") then
-    local ok, ch = pcall(function() return C.choose(I.read(S.text)) end)
-    color(gc, GRAY)
-    local msg = "Not sure yet - enter tries the calculator"
-    if ok and ch.auto then msg = "Detected: " .. ch.auto.name
-    elseif ok and ch.list then msg = #ch.list .. " possible problems - enter to pick" end
-    gc:drawString(msg, PAD, y, "top")
-    y = y + 15
-  else
-    color(gc, GRAY)
-    for _, l in ipairs({ "Type a problem, like  (-8,5) (-4,0)", "or  2x+y=6 (4,-4)  or  x^2+5x+6", "Press ? for more examples." }) do
-      gc:drawString(l, PAD, y, "top"); y = y + 14
-    end
-  end
-  if S.err then
-    color(gc, RED); font(gc, 10)
-    for _, l in ipairs(wrap(gc, S.err, W() - 2 * PAD)) do gc:drawString(l, PAD, y, "top"); y = y + 13 end
-  end
-end
-
-local function drawPick(gc)
-  titleBar(gc, "esc back")
-  font(gc, 11, "b"); color(gc, BLACK)
-  gc:drawString("What do you want?", PAD, BAR + 6, "top")
-  local y = BAR + 28
-  S.rows = {}
-  for i, s in ipairs(S.list) do
-    if i == S.sel then color(gc, SEL); gc:fillRect(PAD - 2, y - 2, W() - 2 * PAD + 4, 20) end
-    font(gc, 11); color(gc, BLACK)
-    gc:drawString(i .. "  " .. s.name, PAD + 2, y, "top")
-    S.rows[i] = { y - 2, y + 18 }
-    y = y + 22
-  end
-end
-
--- Answer header shared by the result and steps screens. Returns the next y.
-local function drawAnswer(gc, y)
-  local r, v = S.res, variant()
-  font(gc, 9); color(gc, GRAY)
-  local head = r.title
-  if #r.variants > 1 then head = head .. "   < " .. v.label .. " >  " .. S.var .. "/" .. #r.variants end
-  gc:drawString(head, PAD, y, "top")
-  y = y + 13
-  if r.key and r.key ~= v.answer then
-    font(gc, 10); color(gc, BLACK)
-    gc:drawString(r.key, PAD, y, "top")
-    y = y + 15
-  end
-  font(gc, 12, "b")
-  local lines = wrap(gc, v.answer, W() - 2 * PAD - 12)
-  local bh = #lines * 17 + 8
-  color(gc, LIGHT); gc:fillRect(PAD, y, W() - 2 * PAD, bh)
-  color(gc, BLUE); gc:drawRect(PAD, y, W() - 2 * PAD, bh)
-  color(gc, BLACK)
-  for i, l in ipairs(lines) do gc:drawString(l, PAD + 6, y + 4 + (i - 1) * 17, "top") end
-  S.answerBox = { y, y + bh }
-  return y + bh + 6
-end
-
-local function drawResult(gc)
-  titleBar(gc, "esc new")
-  local y = drawAnswer(gc, BAR + 5)
-  local v = variant()
-  font(gc, 10)
-  if S.res.note then
-    color(gc, ORANGE)
-    for _, l in ipairs(wrap(gc, S.res.note, W() - 2 * PAD)) do gc:drawString(l, PAD, y, "top"); y = y + 13 end
-  end
-  color(gc, GRAY)
-  gc:drawString("[enter] show steps (" .. #v.steps .. ")", PAD, y + 2, "top")
-end
-
-local function drawSteps(gc)
-  local v = variant()
-  titleBar(gc, (#S.res.variants > 1 and ("< " .. v.label .. " >  ") or "") .. (S.one and "one at a time" or "all steps"))
-  local labW = math.floor(W() * 0.36)
-  local y = BAR + 5 - S.scroll
-  local top = y
-  gc:clipRect("set", 0, BAR, W(), H() - BAR)
-  local count = S.one and S.shown or #v.steps
-  for i = 1, count do
-    local s = v.steps[i]
-    font(gc, 9); color(gc, GRAY)
-    local lab = wrap(gc, s[1], labW - 4)
-    font(gc, 11)
-    local mathW = W() - PAD - labW - 4
-    local fits = gc:getStringWidth(s[2]) <= mathW
-    local ml = wrap(gc, s[2], fits and mathW or (W() - 2 * PAD - 8))
-    font(gc, 9); color(gc, GRAY)
-    for j, l in ipairs(lab) do gc:drawString(l, PAD, y + (j - 1) * 11, "top") end
-    font(gc, 11); color(gc, BLACK)
-    local my = fits and y or (y + #lab * 11)
-    for j, l in ipairs(ml) do gc:drawString(l, fits and (PAD + labW) or (PAD + 8), my + (j - 1) * 15, "top") end
-    local h = fits and math.max(#lab * 11, #ml * 15) or (#lab * 11 + #ml * 15)
-    y = y + h + 4
-    color(gc, { 225, 225, 225 }); gc:drawLine(PAD, y - 2, W() - PAD, y - 2)
-  end
-  if S.one and S.shown < #v.steps then
-    font(gc, 9); color(gc, GRAY)
-    gc:drawString("[enter] next step (" .. S.shown .. "/" .. #v.steps .. ")", PAD, y + 2, "top")
-    y = y + 16
-  else
-    y = y + 2
-    font(gc, 12, "b")
-    local lines = wrap(gc, v.answer, W() - 2 * PAD - 12)
-    local bh = #lines * 17 + 8
-    color(gc, LIGHT); gc:fillRect(PAD, y, W() - 2 * PAD, bh)
-    color(gc, BLUE); gc:drawRect(PAD, y, W() - 2 * PAD, bh)
-    color(gc, BLACK)
-    for i, l in ipairs(lines) do gc:drawString(l, PAD + 6, y + 4 + (i - 1) * 17, "top") end
-    y = y + bh + 4
-  end
-  gc:clipRect("reset")
-  S.stepsMax = math.max(0, (y - top) - (H() - BAR - 4))
-end
-
-function on.paint(gc)
-  gc:setColorRGB(255, 255, 255); gc:fillRect(0, 0, W(), H())
-  if S.mode == "input" then drawInput(gc)
-  elseif S.mode == "pick" then drawPick(gc)
-  elseif S.mode == "result" then drawResult(gc)
-  elseif S.mode == "steps" then drawSteps(gc)
-  elseif S.mode == "help" then drawHelp(gc) end
-end
+---------------------------------------------------------------- paint
+function on.paint(gc) SC.paint(gc) end
 
 ---------------------------------------------------------------- keys
-local function switchVariant(d)
-  if not S.res then return end
-  local n = #S.res.variants
-  S.var = (S.var - 1 + d) % n + 1
-  if S.last then S.last.var = S.var end
-  S.scroll = 0
-  if S.one then S.shown = 0 end
+local function scroll(d)
+  S.scroll = math.max(0, math.min(S.scrollMax or 0, S.scroll + d))
 end
 
-local function scroll(d)
-  if S.mode == "steps" then S.scroll = math.max(0, math.min(S.stepsMax or 0, S.scroll + d))
-  elseif S.mode == "help" then S.help = math.max(0, math.min(S.helpMax or 0, S.help + d)) end
+local function newProblemWith(ch)
+  S.stack, S.multi = {}, nil
+  S.box.text, S.box.cur, S.forced, S.focus, S.err = "", 0, nil, true, nil
+  go("home")
+  edInsert(S.box, ch)
 end
+
+local resultKeys = {
+  ["1"] = function() S.explain = not S.explain; S.scroll = 0 end,
+  ["3"] = function() push("formula") end,
+  ["4"] = function() copyAnswer(); S.flash = "Copied" end,
+  ["5"] = openTeach,
+  ["6"] = startCompare,
+  ["7"] = openGraph,
+  ["0"] = editProblem,
+  ["8"] = function()
+    if S.mode == "steps" and S.one then S.shown = math.max(1, S.shown - 1) else scroll(-30) end
+  end,
+  ["2"] = function()
+    if S.mode == "result" then go("steps"); S.shown = S.one and 1 or 0; return end
+    if S.one then S.shown = math.min(stepMax(), S.shown + 1); S.scroll = S.scrollMax or 0 else scroll(30) end
+  end,
+  ["("] = function() multiGo(-1) end,
+  [")"] = function() multiGo(1) end,
+}
 
 function on.charIn(ch)
-  if S.mode == "pick" then
+  S.flash = nil
+  local m = S.mode
+  if m == "splash" then go("home")
+  elseif m == "home" then
+    if not S.focus then
+      if ch == "?" and not S.box.text:find("%S") then push("help")
+      elseif ch:match("^%d$") and not S.box.text:find("%S") then
+        for i, g in ipairs(C.groups) do if g.key == ch then openGroup(i) end end
+      else S.focus = true; edInsert(S.box, ch); S.err = nil end
+    else
+      if ch == "?" and not S.box.text:find("%S") then push("help")
+      else edInsert(S.box, ch); S.err = nil; S.hi = 0 end
+    end
+  elseif m == "group" then
+    local g = C.groups[S.group]
     local n = tonumber(ch)
-    if n then pickChosen(n) end
-  elseif S.mode == "input" then
-    if ch == "?" and not S.text:find("%S") then S.mode, S.help = "help", 0 else insert(ch) end
-  elseif S.mode == "result" or S.mode == "steps" then
-    -- typing starts a new problem
-    S.mode, S.text, S.cur = "input", "", 0
-    insert(ch)
+    if n then
+      if n == 0 then n = 10 end
+      if g.list[n] then openSolver(g.list[n]) end
+    elseif ch == "?" then push("help")
+    end
+  elseif m == "form" then
+    local f = formField()
+    if f.kind == "sign" or f.kind == "choice" then
+      local n = tonumber(ch)
+      if n and f.options[n] then
+        S.form.vals[f.k] = n
+        if not formMove(1) then formSolve() end
+      elseif ch == "?" then push("help") end
+    elseif ch == " " or ch == "," then
+      if not formMove(1) then formSolve() end
+    else
+      edInsert(S.form.ed, ch); S.err = nil
+      formStore()
+    end
+  elseif m == "pick" then
+    local n = tonumber(ch)
+    if n and S.list[n] then S.mode = "home"; S.origin = S.origin or { kind = "box", text = S.ctxText }; runSolver(S.list[n], S.ctx, S.ctxText) end
+  elseif m == "result" or m == "steps" then
+    if resultKeys[ch] then resultKeys[ch]()
+    elseif ch == "?" then push("help")
+    elseif ch:match("^%d$") then -- unused digits do nothing
+    else newProblemWith(ch) end
+  elseif m == "graph" then
+    if ch == "+" then G.zoom(S.gview, 0.7) elseif ch == "-" then G.zoom(S.gview, 1.4)
+    elseif ch == "7" then pop() elseif ch == "?" then push("help") end
+  elseif m == "formula" then
+    if ch == "3" then pop() end
+  elseif m == "teach" then
+    if ch == "5" then pop() end
+  elseif m == "compare" then
+    edInsert(S.cmp.ed, ch); S.cmp.msg = nil
+  elseif m == "settings" then
+    local n = tonumber(ch)
+    if n and SETTINGS[n] then S.ssel = n; settingCycle(SETTINGS[n], 1) end
+  elseif m == "help" then
+    if ch == "?" then S.mode = "guide"; S.scroll = 0 end
   end
   redraw()
 end
 
 function on.enterKey()
-  if S.mode == "input" then solve()
-  elseif S.mode == "pick" then pickChosen(S.sel)
-  elseif S.mode == "result" then
-    S.mode, S.scroll = "steps", 0
-    S.shown = S.one and 1 or 0
-  elseif S.mode == "steps" then
+  S.flash = nil
+  local m = S.mode
+  if m == "splash" then go("home")
+  elseif m == "home" then
+    if not S.focus and S.rsel and S.rsel > 0 and S.recent[S.rsel] then
+      local s = C.byId(S.recent[S.rsel])
+      S.rsel = 0
+      if s then
+        S.group = nil
+        for gi, g in ipairs(C.groups) do if g.name == s.group then S.group = gi end end
+        openSolver(s)
+      end
+    else solveBox() end
+  elseif m == "group" then
+    local g = C.groups[S.group]
+    if g.list[S.gsel] then openSolver(g.list[S.gsel]) end
+  elseif m == "form" then
+    if not formMove(1) then formSolve() end
+  elseif m == "pick" then
+    local s = S.list[S.sel]
+    if s then S.mode = "home"; runSolver(s, S.ctx, S.ctxText) end
+  elseif m == "result" then
+    go("steps"); S.shown = S.one and 1 or 0
+  elseif m == "steps" then
+    if S.one and S.shown < stepMax() then S.shown = S.shown + 1; S.scroll = S.scrollMax or 0 end
+  elseif m == "teach" then
+    if S.teach.page < #S.teach.pages then S.teach.page = S.teach.page + 1; S.scroll = 0 else pop() end
+  elseif m == "compare" then
     local v = variant()
-    if S.one and S.shown < #v.steps then
-      S.shown = S.shown + 1
-      S.scroll = S.stepsMax or 0
+    if v then
+      local same, msg = CM.check(v, S.cmp.ed.text)
+      S.cmp.same, S.cmp.msg = same, msg
     end
+  elseif m == "settings" then settingCycle(SETTINGS[S.ssel], 1)
+  elseif m == "about" then push("news")
+  elseif m == "help" then S.mode = "guide"; S.scroll = 0
   end
   redraw()
 end
 on.returnKey = on.enterKey
 
 function on.escapeKey()
-  if S.mode == "input" then
-    if S.forced then S.forced = nil
-    else S.text, S.cur, S.err = "", 0, nil end
-  elseif S.mode == "steps" then S.mode = "result"
-  elseif S.mode == "result" or S.mode == "pick" or S.mode == "help" then S.mode = "input" end
+  S.flash = nil
+  if S.mode == "splash" then go("home") else back() end
   redraw()
 end
 
 function on.tabKey()
-  if S.mode == "steps" or S.mode == "result" then
+  local m = S.mode
+  if m == "home" then S.focus = not S.focus; S.rsel = 0
+  elseif m == "form" then if not formMove(1) then formMove(1 - S.form.idx) end
+  elseif m == "result" or m == "steps" then
     S.one = not S.one
     S.shown = S.one and 1 or 0
     S.scroll = 0
-    if S.mode == "result" then S.mode = "steps" end
+    if m == "result" then go("steps") end
   end
   redraw()
 end
-on.backtabKey = on.tabKey
+function on.backtabKey()
+  if S.mode == "form" then formMove(-1) else on.tabKey() end
+  redraw()
+end
 
 function on.backspaceKey()
-  if S.mode == "input" and S.cur > 0 then
-    local p = prevPos(S.text, S.cur)
-    S.text = S.text:sub(1, p) .. S.text:sub(S.cur + 1)
-    S.cur = p
-  elseif S.mode ~= "input" then
-    on.escapeKey()
-  end
+  local m = S.mode
+  if m == "home" then
+    if S.box.text ~= "" then S.focus = true; edBack(S.box); S.err = nil
+    elseif S.forced then S.forced = nil end
+  elseif m == "form" then
+    local f = formField()
+    if f.kind == "sign" or f.kind == "choice" then S.form.vals[f.k] = nil
+    else edBack(S.form.ed); formStore() end
+  elseif m == "compare" then edBack(S.cmp.ed); S.cmp.msg = nil
+  else back() end
   redraw()
 end
 
 function on.clearKey()
-  if S.mode == "input" then S.text, S.cur = "", 0 end
+  local m = S.mode
+  if m == "home" then S.box.text, S.box.cur, S.err = "", 0, nil; S.hi = 0
+  elseif m == "form" then
+    local f = formField()
+    if f.kind == "sign" or f.kind == "choice" then S.form.vals[f.k] = nil
+    else S.form.ed.text, S.form.ed.cur = "", 0; formStore() end
+  elseif m == "compare" then S.cmp.ed.text, S.cmp.ed.cur, S.cmp.msg = "", 0, nil
+  end
   redraw()
 end
 
-function on.arrowKey(k)
-  if S.mode == "input" then
-    if k == "left" then S.cur = prevPos(S.text, S.cur)
-    elseif k == "right" then S.cur = nextPos(S.text, S.cur)
-    elseif k == "up" and #S.hist > 0 then
-      S.hi = math.min(#S.hist, S.hi + 1)
-      S.text = S.hist[#S.hist - S.hi + 1]; S.cur = #S.text
-    elseif k == "down" then
-      S.hi = math.max(0, S.hi - 1)
-      S.text = S.hi == 0 and "" or S.hist[#S.hist - S.hi + 1]; S.cur = #S.text
+local function history(d)
+  if #S.hist == 0 then return end
+  if S.hi == 0 then S.histPrefix = S.box.text end
+  local pre = S.histPrefix or ""
+  local i = S.hi
+  repeat
+    i = i + d
+    local t = S.hist[#S.hist - i + 1]
+    if i <= 0 then S.hi = 0; S.box.text = pre; S.box.cur = #pre; return end
+    if not t then return end
+    if t:sub(1, #pre) == pre then
+      S.hi = i
+      S.box.text, S.box.cur = t, #t
+      return
     end
-  elseif S.mode == "pick" then
-    if k == "up" then S.sel = math.max(1, S.sel - 1)
-    elseif k == "down" then S.sel = math.min(#S.list, S.sel + 1) end
-  elseif S.mode == "result" or S.mode == "steps" then
-    if k == "left" then switchVariant(-1)
-    elseif k == "right" then switchVariant(1)
-    elseif k == "up" then scroll(-30)
-    elseif k == "down" then scroll(30) end
-  elseif S.mode == "help" then
+  until false
+end
+
+function on.arrowKey(k)
+  local m = S.mode
+  if m == "home" then
+    if S.focus then
+      if k == "left" then S.box.cur = prevPos(S.box.text, S.box.cur)
+      elseif k == "right" then S.box.cur = nextPos(S.box.text, S.box.cur)
+      elseif k == "up" then history(1)
+      elseif k == "down" then history(-1) end
+    else
+      local n = #S.recent
+      if k == "down" then S.rsel = math.min(n, (S.rsel or 0) + 1)
+      elseif k == "up" then S.rsel = math.max(0, (S.rsel or 0) - 1) end
+    end
+  elseif m == "group" then
+    local n = #C.groups[S.group].list
+    if k == "up" then S.gsel = math.max(1, S.gsel - 1) elseif k == "down" then S.gsel = math.max(1, math.min(n, S.gsel + 1)) end
+  elseif m == "form" then
+    local f = formField()
+    if k == "up" then formMove(-1) elseif k == "down" then formMove(1)
+    elseif f.kind == "sign" or f.kind == "choice" then
+      local cur = S.form.vals[f.k] or 0
+      local d = k == "left" and -1 or 1
+      S.form.vals[f.k] = (cur - 1 + d) % #f.options + 1
+    elseif k == "left" then S.form.ed.cur = prevPos(S.form.ed.text, S.form.ed.cur)
+    elseif k == "right" then S.form.ed.cur = nextPos(S.form.ed.text, S.form.ed.cur) end
+  elseif m == "pick" then
+    if k == "up" then S.sel = math.max(1, S.sel - 1) elseif k == "down" then S.sel = math.min(#S.list, S.sel + 1) end
+  elseif m == "result" or m == "steps" then
+    if k == "left" or k == "right" then
+      local n = #S.res.variants
+      S.var = (S.var - 1 + (k == "left" and -1 or 1)) % n + 1
+      S.scroll = 0
+      if S.one then S.shown = 1 end
+    elseif k == "up" then scroll(-30) else scroll(30) end
+  elseif m == "graph" then
+    if k == "left" then G.pan(S.gview, -0.2, 0) elseif k == "right" then G.pan(S.gview, 0.2, 0)
+    elseif k == "up" then G.pan(S.gview, 0, 0.2) else G.pan(S.gview, 0, -0.2) end
+  elseif m == "teach" then
+    if k == "right" and S.teach.page < #S.teach.pages then S.teach.page = S.teach.page + 1; S.scroll = 0
+    elseif k == "left" and S.teach.page > 1 then S.teach.page = S.teach.page - 1; S.scroll = 0
+    elseif k == "up" then scroll(-30) elseif k == "down" then scroll(30) end
+  elseif m == "compare" then
+    if k == "left" then S.cmp.ed.cur = prevPos(S.cmp.ed.text, S.cmp.ed.cur)
+    elseif k == "right" then S.cmp.ed.cur = nextPos(S.cmp.ed.text, S.cmp.ed.cur) end
+  elseif m == "settings" then
+    if k == "up" then S.ssel = math.max(1, S.ssel - 1)
+    elseif k == "down" then S.ssel = math.min(#SETTINGS, S.ssel + 1)
+    else settingCycle(SETTINGS[S.ssel], k == "left" and -1 or 1) end
+  else
     if k == "up" then scroll(-30) elseif k == "down" then scroll(30) end
   end
   redraw()
 end
 
-function on.help() S.mode, S.help = "help", 0; redraw() end
-function on.contextMenu() on.help() end
+function on.help() push("help"); redraw() end
+function on.contextMenu() push("help"); redraw() end
 function on.copy() copyAnswer() end
 function on.paste()
-  if clipboard and S.mode == "input" then
-    local t = clipboard.getText()
-    if t then insert((t:gsub("[\r\n]", " "))) end
-    redraw()
-  end
+  if not clipboard then return end
+  local t = clipboard.getText()
+  if not t then return end
+  t = t:gsub("[\r\n]", " ")
+  if S.mode == "home" then S.focus = true; for ch in t:gmatch("[%z\1-\127\194-\244][\128-\191]*") do edInsert(S.box, ch) end
+  elseif S.mode == "form" then for ch in t:gmatch("[%z\1-\127\194-\244][\128-\191]*") do edInsert(S.form.ed, ch) end; formStore()
+  elseif S.mode == "compare" then for ch in t:gmatch("[%z\1-\127\194-\244][\128-\191]*") do edInsert(S.cmp.ed, ch) end end
+  redraw()
 end
 
 ---------------------------------------------------------------- touchpad
 function on.mouseDown(x, y)
-  if S.mode == "pick" and S.rows then
-    for i, r in ipairs(S.rows) do if y >= r[1] and y <= r[2] then pickChosen(i) end end
-  elseif S.mode == "result" then
-    if S.answerBox and y >= S.answerBox[1] and y <= S.answerBox[2] and #S.res.variants > 1 then
-      switchVariant(x < W() / 2 and -1 or 1)
-    else
-      on.enterKey()
+  local hit = SC.hit(x, y)
+  local m = S.mode
+  if hit then
+    if m == "home" and hit.group then openGroup(hit.group)
+    elseif m == "home" and hit.recent then S.rsel = hit.recent; on.enterKey(); return
+    elseif m == "home" and hit.box then S.focus = true
+    elseif m == "group" and hit.row then S.gsel = hit.row; on.enterKey(); return
+    elseif m == "form" and hit.field then
+      formStore()
+      formMove(hit.field - S.form.idx)
+    elseif m == "pick" and hit.row then S.sel = hit.row; on.enterKey(); return
+    elseif m == "settings" and hit.row then S.ssel = hit.row; settingCycle(SETTINGS[hit.row], 1)
+    elseif (m == "result") and hit.variant then
+      on.arrowKey(hit.variant); return
+    elseif hit.key then on.charIn(hit.key); return
     end
-  elseif S.mode == "steps" or S.mode == "help" then
-    if y < BAR + (H() - BAR) / 3 then scroll(-40)
-    elseif y > H() - (H() - BAR) / 3 then scroll(40)
-    elseif S.mode == "steps" then on.enterKey() end
-  elseif S.mode == "input" and y < BAR then
-    on.help()
+  elseif m == "result" then on.enterKey(); return
+  elseif m == "steps" or m == "help" or m == "guide" or m == "teach" or m == "news" then
+    local H = platform.window:height()
+    if y < H / 3 then scroll(-40) elseif y > H * 2 / 3 then scroll(40)
+    elseif m == "steps" then on.enterKey(); return
+    elseif m == "teach" then on.enterKey(); return end
+  elseif m == "splash" then go("home")
+  elseif y < 18 then push("help")
   end
   redraw()
 end
 
+---------------------------------------------------------------- timer (splash)
+function on.timer()
+  if S.mode == "splash" then
+    S.splashT = (S.splashT or 0) + 1
+    if S.splashT >= 10 then go("home"); timer.stop() end
+    redraw()
+  else
+    timer.stop()
+  end
+end
+
 ---------------------------------------------------------------- save / restore
 function on.save()
-  return { hist = S.hist, text = S.text, last = S.last, one = S.one }
+  local forms = {}
+  for id, vals in pairs(S.forms) do
+    local o = {}
+    for k, v in pairs(vals) do if type(v) == "string" or type(v) == "number" then o[k] = v end end
+    forms[id] = o
+  end
+  return { v = 2, hist = S.hist, text = S.box.text, settings = S.settings, recent = S.recent, memory = S.memory, forms = forms, lastAnswer = S.lastAnswer }
 end
 
 function on.restore(t)
   if type(t) ~= "table" then return end
-  S.hist = type(t.hist) == "table" and t.hist or {}
-  S.text = type(t.text) == "string" and t.text or ""
-  S.cur = #S.text
-  S.one = t.one and true or false
-  local l = t.last
-  if type(l) == "table" and type(l.text) == "string" then
-    local ctx = I.read(l.text)
-    local s = l.id and C.byId(l.id)
-    if s then
-      local ok, res = pcall(s.solve, ctx)
-      if ok and res then
-        show(res, l.text, l.id)
-        if tonumber(l.var) and res.variants[l.var] then S.var = l.var; S.last.var = l.var end
-      end
-    end
+  if type(t.hist) == "table" then S.hist = t.hist end
+  if type(t.text) == "string" then S.box.text = t.text; S.box.cur = #t.text end
+  if type(t.settings) == "table" then
+    for k, v in pairs(t.settings) do if S.settings[k] ~= nil and type(v) == type(S.settings[k]) then S.settings[k] = v end end
   end
+  if type(t.recent) == "table" then S.recent = {}; for _, id in ipairs(t.recent) do if C.byId(id) then S.recent[#S.recent + 1] = id end end end
+  if type(t.memory) == "table" then for k, v in pairs(t.memory) do if type(v) == "number" then S.memory[k] = v end end end
+  if type(t.forms) == "table" then for k, v in pairs(t.forms) do if type(v) == "table" and C.byId(k) then S.forms[k] = v end end end
+  if type(t.lastAnswer) == "string" then S.lastAnswer = t.lastAnswer end
 end
 
 function on.construction()
   buildMenu()
+  S.mode = "splash"
+  S.splashT = 0
+  if timer then timer.start(0.1) end
 end
 
-function on.resize() redraw() end
+function on.resize() MD.clearCache(); redraw() end
 function on.activate() redraw() end
 
 return true

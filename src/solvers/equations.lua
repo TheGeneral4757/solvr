@@ -1,4 +1,4 @@
--- One-variable equations (linear, quadratic) and literal equations (solve for a letter).
+-- One-variable equations: linear, absolute value, and literal equations (solve for a letter).
 local F = req("frac")
 local P = req("poly")
 local fmt = req("fmt")
@@ -7,7 +7,7 @@ local I = req("input")
 local G = "Equations"
 
 local function oneEq(ctx)
-  if #ctx.eqs ~= 1 or #ctx.points > 0 or #ctx.exprs > 0 then return nil end
+  if #ctx.eqs ~= 1 or I.count(ctx) ~= 1 then return nil end
   return ctx.eqs[1]
 end
 
@@ -17,30 +17,20 @@ local function soleVar(e)
   if #v == 1 then return v[1] end
 end
 
-local function isqrt(n)
-  if n < 0 then return nil end
-  local r = math.floor(math.sqrt(n) + 0.5)
-  if r * r == n then return r end
-end
--- n = k^2 * r with r square-free
-local function splitRoot(n)
-  local k, r = 1, n
-  local f = 2
-  while f * f <= r do
-    while r % (f * f) == 0 do r = r / (f * f); k = k * f end
-    f = f + 1
-  end
-  return k, r
-end
-
 local function finish(var, how, R)
   if how == "all" then return "All real numbers" end
   if how == "none" then return "No solution" end
   return var .. " = " .. fmt.poly(R)
 end
 
+local EQ = { k = "eq", label = "Equation", kind = "expr", hint = "like 3(x-2)=x+4" }
+
 C.add {
-  id = "linear1", group = G, name = "Solve a linear equation",
+  id = "linear1", group = G, name = "Solve a linear equation", example = "3(x-2)=x+4",
+  form = { fields = { EQ }, build = function(v) return v.eq end },
+  formula = { "Do the same thing to both sides", "Undo + and - first, then * and /" },
+  teach = { spot = "One letter, no powers: get the letter alone on one side.",
+    plan = { "Distribute and combine like terms on each side.", "Move the letter terms to one side.", "Move the numbers to the other side.", "Divide by the number in front of the letter.", "Check by putting the answer back in." } },
   detect = function(ctx)
     local e = oneEq(ctx)
     if not e then return nil end
@@ -54,14 +44,78 @@ C.add {
     local st = C.steps()
     local L, R = C.prepEq(e, st)
     local _, R2, how = C.isolate(L, R, v, st)
-    if how == "all" then C.step(st, "Always true", "0 = 0") end
-    if how == "none" then C.step(st, "Never true", "no value works") end
+    if how == "all" then C.step(st, "Always true", "0 = 0", "The letters cancelled and what's left is always true, so every number works.") end
+    if how == "none" then C.step(st, "Never true", "no value works", "The letters cancelled and what's left is false, so no number works.") end
+    if not how then
+      local val = P.constVal(R2)
+      if val then C.check(st, e.la, e.ra, v, val) end
+    end
     return C.one("Linear equation in " .. v, nil, finish(v, how, R2), st)
   end,
 }
 
 C.add {
-  id = "literal", group = G, name = "Solve for a letter",
+  id = "absEq", group = G, name = "Absolute value equation", example = "|2x-3|=7",
+  form = { fields = { { k = "eq", label = "Equation", kind = "expr", hint = "like abs(2x-3)=7" } }, build = function(v) return v.eq end },
+  formula = { "If |A| = c and c > 0: A = c or A = -c", "If |A| = 0: A = 0", "If |A| = a negative: no solution" },
+  teach = { spot = "There are absolute value bars |...| with a letter inside.",
+    plan = { "Get the |...| part alone.", "Split into two equations: inside = number, inside = -number.", "Solve both.", "Check both answers." },
+    warn = { "An absolute value can't be negative. If |...| equals a negative number, there is no solution." } },
+  detect = function(ctx)
+    if #ctx.aeqs ~= 1 or I.count(ctx) ~= 1 then return nil end
+    if C.absForm(ctx.aeqs[1].la, ctx.aeqs[1].ra) then return 100 end
+  end,
+  solve = function(ctx)
+    local e = ctx.aeqs[1]
+    local a = C.absForm(e.la, e.ra)
+    local st = C.steps()
+    local v = a.var
+    local L, R = a.L, a.R
+    if fmt.poly(L) ~= "Q" then
+      C.sec(st, "Get |" .. a.Et .. "| alone")
+      local n = #st + 1
+      C.step(st, "Start", fmt.eq(L, R))
+      local _, R2 = C.isolate(L, R, "Q", st)
+      R = R2
+      C.unQ(st, n, a.Et)
+    end
+    local c = P.constVal(R)
+    local title = "Absolute value equation"
+    if F.neg(c) then
+      C.step(st, "Can't be negative", "|" .. a.Et .. "| = " .. tostring(c), "Absolute value is a distance, so it is never negative. No number works.").check = "bad"
+      return C.one(title, nil, "No solution", st)
+    end
+    local cases = F.isZero(c) and { c } or { c, -c }
+    if #cases == 2 then
+      C.step(st, "Split", a.Et .. " = " .. tostring(c) .. " or " .. a.Et .. " = " .. tostring(-c),
+        "The inside is " .. tostring(c) .. " away from 0, so it is " .. tostring(c) .. " or " .. tostring(-c) .. ".")
+    end
+    local answers, vals = {}, {}
+    for i, k in ipairs(cases) do
+      C.sec(st, #cases == 2 and ("Case " .. i .. ": " .. a.Et .. " = " .. tostring(k)) or ("Solve " .. a.Et .. " = 0"))
+      C.step(st, "Set up", a.Et .. " = " .. tostring(k))
+      local _, R3 = C.isolate(a.Ep, P.const(k), v, st)
+      local val = P.constVal(R3)
+      vals[#vals + 1] = val
+      answers[#answers + 1] = v .. " = " .. tostring(val)
+    end
+    C.sec(st, "Check")
+    for _, val in ipairs(vals) do C.check(st, e.la, e.ra, v, val) end
+    local r = C.one(title, nil, table.concat(answers, " or "), st)
+    local Lf, Rf = e.la, e.ra
+    r.graph = { curves = { { f = function(x) return P.evalAst(Lf, { [v] = x }) end }, { f = function(x) return P.evalAst(Rf, { [v] = x }) end } }, points = {} }
+    for _, val in ipairs(vals) do r.graph.points[#r.graph.points + 1] = { F.num(val), P.evalAst(Rf, { [v] = F.num(val) }) } end
+    return r
+  end,
+}
+
+C.add {
+  id = "literal", group = G, name = "Solve for a letter", example = "solve for h A=1/2bh",
+  form = { fields = { { k = "eq", label = "Equation", kind = "expr", hint = "like A=1/2bh" }, { k = "v", label = "Solve for", kind = "expr", hint = "one letter, like h" } },
+    build = function(v) return "solve for " .. v.v .. " " .. v.eq end },
+  formula = { "Treat the other letters like numbers" },
+  teach = { spot = "A formula with several letters, and you need one letter by itself.",
+    plan = { "Move every term without that letter to the other side.", "If the letter is in more than one term, factor it out.", "Divide by what is multiplied by the letter." } },
   detect = function(ctx)
     local e = oneEq(ctx)
     local v = ctx.solvefor
@@ -83,17 +137,17 @@ C.add {
     -- the coefficient of v has letters: clear fractions/signs, then divide by it
     if P.isZero(P.split(L, v)) then
       L, R = R, L
-      C.step(st, "Swap sides", fmt.eq(L, R))
+      C.step(st, "Swap sides", fmt.eq(L, R), "Put the side with " .. v .. " on the left.")
     end
     local Rv = P.split(R, v)
     if not P.isZero(Rv) then
       L, R = P.sub(L, Rv), P.sub(R, Rv)
-      C.step(st, "Move " .. v .. " terms left", fmt.eq(L, R))
+      C.step(st, "Move " .. v .. " terms left", fmt.eq(L, R), "Get every term with " .. v .. " on the left side.")
     end
     local _, Lo = P.split(L, v)
     if not P.isZero(Lo) then
       L, R = P.sub(L, Lo), P.sub(R, Lo)
-      C.step(st, "Move other terms right", fmt.eq(L, R))
+      C.step(st, "Move other terms right", fmt.eq(L, R), "Terms without " .. v .. " go to the right side (change their signs).")
     end
     local coef = P.subst(L, v, P.const(1))
     if P.degree(L, v) ~= 1 or P.nterms(L) ~= P.nterms(coef) then error("can't isolate " .. v, 0) end
@@ -102,109 +156,14 @@ C.add {
       local mult = F.new(c.d) * (F.neg(c) and -1 or 1)
       if not F.isOne(mult) then
         L, R, coef = P.scale(L, mult), P.scale(R, mult), P.scale(coef, mult)
-        C.step(st, "Multiply by " .. tostring(mult), fmt.eq(L, R))
+        C.step(st, "Multiply by " .. tostring(mult), fmt.eq(L, R), "Clear the fraction by multiplying both sides by " .. tostring(mult) .. ".").change = "*" .. fmt.paren(mult)
       end
     end
     local function grp(p) return P.nterms(p) > 1 and ("(" .. fmt.poly(p) .. ")") or fmt.poly(p) end
     local ans = v .. " = " .. grp(R) .. "/" .. grp(coef)
-    if P.nterms(coef) > 1 then C.step(st, "Factor out " .. v, grp(coef) .. v .. " = " .. fmt.poly(R)) end
-    C.step(st, "Divide by " .. grp(coef), ans)
+    if P.nterms(coef) > 1 then C.step(st, "Factor out " .. v, grp(coef) .. v .. " = " .. fmt.poly(R), v .. " is in more than one term, so pull it out.") end
+    C.step(st, "Divide by " .. grp(coef), ans, v .. " is multiplied by " .. grp(coef) .. ", so divide both sides by it.").change = "/" .. grp(coef)
     return C.one("Solve for " .. v, nil, ans, st)
-  end,
-}
-
--- (q*v - p) as text for a root p/q.
-local function linFactor(v, r)
-  local q, p = F.new(r.d), F.new(r.n)
-  local lead = F.isOne(q) and v or (tostring(q) .. v)
-  if F.isZero(p) then return lead end
-  return "(" .. lead .. (F.neg(p) and " + " or " - ") .. tostring(F.abs(p)) .. ")"
-end
-
-C.add {
-  id = "quadratic", group = G, name = "Solve a quadratic equation",
-  detect = function(ctx)
-    local e = oneEq(ctx)
-    if not e then return nil end
-    local v = soleVar(e)
-    if not v or P.degree(I.side0(e), v) ~= 2 then return nil end
-    return 90
-  end,
-  solve = function(ctx)
-    local e = ctx.eqs[1]
-    local v = soleVar(e)
-    local st = C.steps()
-    local L, R = C.prepEq(e, st)
-    local p = P.sub(L, R)
-    if not P.isZero(R) then C.step(st, "Set equal to 0", fmt.poly(p) .. " = 0") end
-    local lcd = 1
-    for _, t in pairs(p.t) do lcd = lcd * t.c.d / F.gcd(lcd, t.c.d) end
-    local mult = F.new(lcd)
-    if F.neg(P.coef(p, { [v] = 2 })) then mult = -mult end
-    if not F.isOne(mult) then
-      p = P.scale(p, mult)
-      C.step(st, "Multiply by " .. tostring(mult), fmt.poly(p) .. " = 0")
-    end
-    local a, b, c = P.coef(p, { [v] = 2 }).n, P.coef(p, { [v] = 1 }).n, P.coef(p, {}).n
-    local disc = b * b - 4 * a * c
-    local s = isqrt(disc)
-    local title = "Quadratic equation in " .. v
-    if s then
-      local r1, r2 = F.new(-b - s, 2 * a), F.new(-b + s, 2 * a)
-      local f1, f2 = linFactor(v, r1), linFactor(v, r2)
-      local k = F.new(a) / (F.new(r1.d) * F.new(r2.d))
-      local kt = fmt.coef(k)
-      if r1 == r2 then
-        C.step(st, "Factor", kt .. f1 .. "^2 = 0")
-        C.step(st, "Zero product property", (f1:gsub("^%((.*)%)$", "%1")) .. " = 0")
-        C.step(st, "Solve", v .. " = " .. tostring(r1))
-        return C.one(title, nil, v .. " = " .. tostring(r1), st)
-      end
-      C.step(st, "Factor", kt .. f1 .. f2 .. " = 0")
-      C.step(st, "Zero product property", (f1:gsub("^%((.*)%)$", "%1")) .. " = 0 or " .. (f2:gsub("^%((.*)%)$", "%1")) .. " = 0")
-      local ans = v .. " = " .. tostring(r1) .. " or " .. v .. " = " .. tostring(r2)
-      C.step(st, "Solve each", ans)
-      return C.one(title, nil, ans, st)
-    end
-    if b == 0 then -- square root property: v^2 = k
-      local k = F.new(-c, a)
-      C.step(st, "Isolate " .. v .. "^2", v .. "^2 = " .. tostring(k))
-      if F.neg(k) then
-        C.step(st, "Square can't be negative", "no real solutions")
-        return C.one(title, nil, "No real solutions", st)
-      end
-      if F.isInt(k) then
-        local m, r = splitRoot(k.n)
-        C.step(st, "Square root both sides", v .. " = " .. fmt.PM .. fmt.SQRT .. k.n)
-        local ans = v .. " = " .. fmt.PM .. (r == 1 and tostring(m) or ((m == 1 and "" or tostring(m)) .. fmt.SQRT .. r))
-        if m > 1 then C.step(st, "Simplify the root", ans) end
-        if r > 1 then C.step(st, "Decimals", string.format("%s %s %s%.4g", v, fmt.APPROX, fmt.PM, math.sqrt(k.n))) end
-        return C.one(title, nil, ans, st)
-      end
-    end
-    local function n(x) return x < 0 and ("(" .. x .. ")") or tostring(x) end
-    C.step(st, "Quadratic formula", v .. " = (-b " .. fmt.PM .. " " .. fmt.SQRT .. "(b^2 - 4ac))/(2a)")
-    C.step(st, "a = " .. a .. ", b = " .. b .. ", c = " .. c,
-      v .. " = (" .. (b == 0 and "0" or ("-" .. n(b))) .. " " .. fmt.PM .. " " .. fmt.SQRT .. "(" .. n(b) .. "^2 - 4(" .. a .. ")(" .. n(c) .. ")))/(2(" .. a .. "))")
-    C.step(st, "Simplify", v .. " = (" .. (-b) .. " " .. fmt.PM .. " " .. fmt.SQRT .. n(disc) .. ")/" .. (2 * a))
-    if disc < 0 then
-      C.step(st, "Negative under " .. fmt.SQRT, "no real solutions")
-      return C.one(title, "discriminant = " .. disc, "No real solutions", st)
-    end
-    local k, r = splitRoot(disc)
-    local g = F.gcd(F.gcd(b, k), 2 * a)
-    local nb, nk, den = -b / g, k / g, 2 * a / g
-    local rad = (nk == 1 and "" or tostring(nk)) .. fmt.SQRT .. r
-    local top = (nb == 0) and ((den == 1 and "" or "") .. rad) or (nb .. " " .. fmt.PM .. " " .. rad)
-    local ans
-    if den == 1 then ans = v .. " = " .. (nb == 0 and (fmt.PM .. rad) or top)
-    elseif nb == 0 then ans = v .. " = " .. fmt.PM .. rad .. "/" .. den
-    else ans = v .. " = (" .. top .. ")/" .. den end
-    if k > 1 or g > 1 then C.step(st, "Simplify the root", ans) end
-    local x1 = (-b + math.sqrt(disc)) / (2 * a)
-    local x2 = (-b - math.sqrt(disc)) / (2 * a)
-    C.step(st, "Decimals", string.format("%s %s %.4g or %.4g", v, fmt.APPROX, x1, x2))
-    return C.one(title, "discriminant = " .. disc, ans, st)
   end,
 }
 

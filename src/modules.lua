@@ -1,5 +1,6 @@
--- Build order. Core modules first; each solver file registers itself with core.
+-- Build order. Libraries first; each solver file registers itself with core; the UI last.
 return {
   core = { "frac", "poly", "fmt", "core", "input" },
-  solvers = { "solvers/lines", "solvers/equations", "solvers/systems", "solvers/expr" },
+  solvers = { "solvers/lines", "solvers/equations", "solvers/quadratics", "solvers/systems", "solvers/expr" },
+  ui = { "theme", "mathdraw", "graph", "teach", "compare", "state", "screens" },
 }
