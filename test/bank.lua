@@ -153,6 +153,15 @@ local fixed = {
   { "function y=3x+1", "Yes, it's a function" },
   { "x+y+z=6, 2x-y+z=3, x+2y-z=2", "(1, 2, 3)" },
   { "2x+3y-z=5, x-y+2z=3, 3x+2y+z=10", "No solution" },
+  { "consecutive odd 3 sum 75", "23, 25, 27" },
+  { "consecutive even 4 sum 100", "22, 24, 26, 28" },
+  { "distance 150 rate 60", "t = 2.5" },
+  { "mixture 10 at 50% with 20% to make 30%", "x = 20 (amount to add)" },
+  { "what is 15% of 80", "12" },
+  { "12 is what percent of 48", "25%" },
+  { "12 is 15% of what", "80" },
+  { "percent change 50 to 65", "30% increase" },
+  { "interest 500 at 4% for 3 years", "I = 60, total = 560" },
 }
 for _, c in ipairs(fixed) do
   local r, _, e = run(c[1])

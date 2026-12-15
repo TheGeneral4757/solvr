@@ -292,7 +292,7 @@ local function elim(st, ra, ia, rb, ib, k, vars, tag)
   local out = combine(ra, ma, rb, mb)
   local function mt(m, i) return (F.isOne(m) and "" or (tostring(m) .. " * ")) .. "(" .. i .. ")" end
   C.step(st, tag .. " = " .. mt(ma, ia) .. (F.neg(mb) and " - " or " + ") .. mt(F.abs(mb), ib), rowText(out, vars),
-    "Multiply so the " .. vars[k] .. " numbers are opposites, then add. " .. vars[k] .. " cancels.")
+    "Multiply so the " .. vars[k] .. " numbers match, then add or subtract the equations so " .. vars[k] .. " cancels.")
   return out
 end
 

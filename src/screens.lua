@@ -393,7 +393,7 @@ local function steps(gc)
       local ay = y + math.max(0, MD.ascent(Ll) - MD.ascent(Lr))
       local base = y + math.max(MD.ascent(Ll), MD.ascent(Lr))
       T.font(gc, f.math, s.key and "b" or "r"); T.col(gc, T.TEXT)
-      gc:drawString(rel, x0 + eqX + 4, base, "baseline")
+      gc:drawString(rel, x0 + eqX + 8 - math.floor(gc:getStringWidth(rel) / 2), base, "baseline")
       MD.draw(gc, Lr, x0 + eqX + 16, ay, { color = mathColor, hl = hlR, hlColor = acc })
       h = math.max(Ll.h, Lr.h) + math.abs(MD.ascent(Ll) - MD.ascent(Lr))
       prevL, prevR, prevRw = l, rr, Lr.w
@@ -409,7 +409,7 @@ local function steps(gc)
     end
     y = y + h + 4
     if S.explain and s.why then
-      y = T.para(gc, s.why, x0 + 4, y - 1, avail - 4, T.dim(acc, 0.85), f.small, "i", f.small + 3) + 2
+      y = T.para(gc, (s.why:gsub("%^2", "\194\178"):gsub("%^3", "\194\179")), x0 + 4, y - 1, avail - 4, T.dim(acc, 0.85), f.small, "i", f.small + 3) + 2
     end
     T.col(gc, T.LINE); gc:fillRect(x0, y - 2, avail, 1)
     y = y + 2
