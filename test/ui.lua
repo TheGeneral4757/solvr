@@ -1,4 +1,4 @@
--- Drives dist/solver.lua with a fake Nspire (screen, keys, menu) to catch crashes. Run: lua5.1 test/ui.lua
+-- Drives dist/solvr.lua with a fake Nspire (screen, keys, menu) to catch crashes. Run: lua5.1 test/ui.lua
 local root = arg[0]:match("^(.*)/test/") or "."
 local drawn = {}
 local gc = {
@@ -17,7 +17,7 @@ clipboard = { addText = function(t) clip = t end, getText = function() return cl
 on = {}
 math.evalStr = function(cmd) return "CAS(" .. cmd .. ")" end
 
-dofile(root .. "/dist/solver.lua")
+dofile(root .. "/dist/solvr.lua")
 on.construction()
 
 local fails = 0

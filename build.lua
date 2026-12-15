@@ -1,4 +1,4 @@
--- Bundle src/ into dist/solver.lua (one file, as the Nspire needs). Run: lua5.1 build.lua
+-- Bundle src/ into dist/solvr.lua (one file, as the Nspire needs). Run: lua5.1 build.lua
 local root = arg[0]:match("^(.*)/build%.lua$") or "."
 local mods = dofile(root .. "/src/modules.lua")
 local out = {
@@ -19,7 +19,7 @@ for _, m in ipairs(mods.core) do out[#out + 1] = 'req("' .. m .. '")' end
 for _, m in ipairs(mods.solvers) do out[#out + 1] = 'req("' .. m .. '")' end
 out[#out + 1] = 'req("app")'
 os.execute("mkdir -p '" .. root .. "/dist'")
-local f = assert(io.open(root .. "/dist/solver.lua", "w"))
+local f = assert(io.open(root .. "/dist/solvr.lua", "w"))
 f:write(table.concat(out, "\n"), "\n")
 f:close()
-print("wrote dist/solver.lua")
+print("wrote dist/solvr.lua")
