@@ -1,0 +1,214 @@
+-- Test bank: fixed problems + random self-checking problems. Run: lua5.1 test/bank.lua
+local root = arg[0]:match("^(.*)/test/") or "."
+package.path = root .. "/src/?.lua;" .. package.path
+req = require
+for _, m in ipairs(dofile(root .. "/src/modules.lua").solvers) do require(m) end
+local C, I, P, F = require("core"), require("input"), require("poly"), require("frac")
+
+local pass, fail = 0, 0
+local function ok(cond, what)
+  if cond then pass = pass + 1 else fail = fail + 1; print("FAIL: " .. what) end
+end
+
+local function run(text, id)
+  local ctx = I.read(text)
+  local s
+  if id then s = C.byId(id) else
+    local ch = C.choose(ctx)
+    s = ch.auto
+    if not s then return nil, ctx, ch end
+  end
+  local good, r = pcall(s.solve, ctx)
+  if not good then return nil, ctx, r end
+  return r, ctx, s
+end
+local function ans(r) return r.variants[r.default or 1].answer end
+
+-- every "a = b" step that only uses the given vars must hold at env
+local function stepsHold(r, env, label, from)
+  for vi, v in ipairs(r.variants) do
+    local on = not from
+    for _, s in ipairs(v.steps) do
+      if s[1] == from then on = true end
+      local l, rr = s[2]:match("^([^=]+)=([^=]+)$")
+      if on and l and not s[2]:find("[" .. "\194\177\226" .. "]") and not s[2]:find(" or ") then
+        local okp, L = pcall(P.parse, l)
+        local okq, R = pcall(P.parse, rr)
+        if okp and okq then
+          local okv, Lp = pcall(P.fromAst, L)
+          local okw, Rp = pcall(P.fromAst, R)
+          local onlyKnown = okv and okw
+          if onlyKnown then
+            for _, x in ipairs(P.vars(P.add(Lp, Rp))) do if env[x] == nil then onlyKnown = false end end
+          end
+          if onlyKnown then
+            local d = math.abs(P.evalAt(Lp, env) - P.evalAt(Rp, env))
+            ok(d < 1e-6, label .. " [" .. v.label .. "] step '" .. s[1] .. "': " .. s[2])
+          end
+        end
+      end
+    end
+    local _ = vi
+  end
+end
+
+---------------------------------------------------------------- fixed cases
+local fixed = {
+  { "Find the slope of a line parallel to the line whose equation is 2x+12y=\226\136\146192. Fully simplify your answer.", "m = -1/6" },
+  { "What is an equation of the line that passes through the point (4,\226\136\1464) and is parallel to the line 2x+y=6?", "y = -2x + 4" },
+  { "What is an equation of the line that passes through the points (\226\136\1468,5) and (\226\136\1464,0)?", "y = -5/4x - 5" },
+  { "Put the following equation of a line into slope-intercept form, simplifying all fractions. 3x+6y=\226\136\14630", "y = -1/2x - 5" },
+  { "What is the slope of the line that passes through the points (\226\136\1462,\226\136\1464) and (3,\226\136\1469)? Write your answer in simplest form.", "m = -1" },
+  { "perpendicular to y=2x+1 through (4,1)", "y = -1/2x + 3" },
+  { "slope 3 through (2,1)", "y = 3x - 5" },
+  { "m=-2 (0,5)", "y = -2x + 5" },
+  { "standard form y=2/3x+1", "2x - 3y = -3" },
+  { "intercepts 2x+3y=6", "x-int (3, 0), y-int (0, 2)" },
+  { "(1,2) (1,5) line", "x = 1" },
+  { "2x+5=17", "x = 6" },
+  { "3(x-2)=x+4", "x = 5" },
+  { "x/2+3=7", "x = 8" },
+  { "2(x+1)=2x+2", "All real numbers" },
+  { "2x+1=2x+5", "No solution" },
+  { "x^2+2x=3", "x = -3 or x = 1" },
+  { "6x^2+x-2=0", "x = -2/3 or x = 1/2" },
+  { "x^2-4x+4=0", "x = 2" },
+  { "x^2+3x-1=0", "x = (-3 \194\177 \226\136\15413)/2" },
+  { "x^2=8", "x = \194\1772\226\136\1542" },
+  { "x^2+1=0", "No real solutions" },
+  { "solve for h: A=1/2bh", "h = 2A/b" },
+  { "solve for w: P=2l+2w", "w = 1/2P - l" },
+  { "y=2x+1, 3x+y=11", "(2, 5)" },
+  { "2x+3y=12 4x-3y=6", "(3, 2)" },
+  { "3x+2y=16; 7x+y=19", "(2, 5)" },
+  { "x+y=5 and x+y=7", "No solution (parallel lines)" },
+  { "2x+2y=10, x+y=5", "Infinitely many solutions (same line)" },
+  { "(x+2)(x+3)", "x^2 + 5x + 6" },
+  { "(x+1)^2", "x^2 + 2x + 1" },
+  { "3(2x-4)+5x", "11x - 12" },
+  { "x^2+5x+6", "(x + 3)(x + 2)" },
+  { "6x^2+x-2", "(2x - 1)(3x + 2)" },
+  { "3x^3+6x^2-24x", "3x(x + 4)(x - 2)" },
+  { "x^4-16", "(x - 2)(x + 2)(x^2 + 4)" },
+  { "x^2+6x+9", "(x + 3)^2" },
+  { "x^3+2x^2+3x+6", "(x^2 + 3)(x + 2)" },
+}
+for _, c in ipairs(fixed) do
+  local r, _, e = run(c[1])
+  ok(r and ans(r) == c[2], c[1] .. " -> " .. (r and ans(r) or ("no result: " .. tostring(e and (e.list and "pick list" or e) or ""))) .. " (want " .. c[2] .. ")")
+end
+
+-- ambiguous inputs must give a pick list
+for _, t in ipairs({ "2x+y=6 (4,-4)", "-8,5 -4,0", "2x+3y=6" }) do
+  local ch = C.choose(I.read(t))
+  ok(ch.list and #ch.list >= 2, "pick list for " .. t)
+end
+
+---------------------------------------------------------------- random checks
+math.randomseed(12345)
+local function rint(a, b) return math.random(a, b) end
+local function nz(a, b) local x repeat x = rint(a, b) until x ~= 0 return x end
+local function rhsAt(answer, env)
+  local rhs = answer:match("^%a = (.*)$")
+  return P.evalAt(P.fromAst(P.parse(rhs)), env)
+end
+
+for i = 1, 300 do
+  -- line through 2 points
+  local x1, y1, x2, y2 = rint(-12, 12), rint(-12, 12), rint(-12, 12), rint(-12, 12)
+  if x1 ~= x2 then
+    local t = string.format("line through (%d,%d) and (%d,%d)", x1, y1, x2, y2)
+    local r = run(t)
+    ok(r, t .. " solved")
+    if r then
+      for _, v in ipairs(r.variants) do
+        if v.label == "Slope-intercept" or v.label == "Decimal" then
+          ok(math.abs(rhsAt(v.answer, { x = x1 }) - y1) < 1e-3 and math.abs(rhsAt(v.answer, { x = x2 }) - y2) < 1e-3, t .. " " .. v.answer)
+        elseif v.label == "Standard" then
+          local l, rr = v.answer:match("^(.*) = (.*)$")
+          local Lp = P.fromAst(P.parse(l))
+          ok(math.abs(P.evalAt(Lp, { x = x1, y = y1 }) - tonumber(rr)) < 1e-9 and math.abs(P.evalAt(Lp, { x = x2, y = y2 }) - tonumber(rr)) < 1e-9, t .. " std " .. v.answer)
+        end
+      end
+      stepsHold(r, { x = x1, y = y1 }, t)
+    end
+  end
+
+  -- parallel / perpendicular through a point
+  local a, b, c = nz(-9, 9), nz(-9, 9), rint(-20, 20)
+  local px, py = rint(-10, 10), rint(-10, 10)
+  for _, kind in ipairs({ "parallel", "perpendicular" }) do
+    local t = string.format("%s to %dx+%dy=%d through (%d,%d)", kind, a, b, c, px, py)
+    local r = run(t)
+    ok(r, t .. " solved")
+    if r then
+      local m = -a / b
+      local want = kind == "parallel" and m or (-1 / m)
+      local got = rhsAt(ans(r), { x = 1 }) - rhsAt(ans(r), { x = 0 })
+      ok(math.abs(got - want) < 1e-9 and math.abs(rhsAt(ans(r), { x = px }) - py) < 1e-9, t .. " -> " .. ans(r))
+      stepsHold(r, { x = px, y = py }, t, "Point-slope")
+    end
+  end
+
+  -- linear equation
+  local A, B, Cc, D = nz(-9, 9), rint(-20, 20), rint(-9, 9), rint(-20, 20)
+  if A ~= Cc then
+    local k = nz(-5, 5)
+    local t = string.format("%d(x+%d)=%dx+%d", k, A, Cc, D)
+    local r = run(t)
+    ok(r, t .. " solved")
+    if r and ans(r):match("^x = ") then
+      local x = rhsAt(ans(r), {})
+      ok(math.abs(k * (x + A) - (Cc * x + D)) < 1e-9, t .. " -> " .. ans(r))
+      stepsHold(r, { x = x }, t)
+    end
+  end
+
+  -- factorable quadratic equation
+  local r1, r2, lead = rint(-9, 9), rint(-9, 9), nz(-3, 3)
+  local qa, qb, qc = lead, -lead * (r1 + r2), lead * r1 * r2
+  local tq = string.format("%dx^2+%dx+%d=0", qa, qb, qc)
+  local rq = run(tq)
+  ok(rq, tq .. " solved")
+  if rq then
+    local got = ans(rq)
+    ok(got:find("x = " .. r1, 1, true) and got:find("x = " .. r2, 1, true), tq .. " -> " .. got)
+  end
+
+  -- system with an integer solution
+  local sx, sy = rint(-9, 9), rint(-9, 9)
+  local a1, b1, a2, b2 = nz(-7, 7), nz(-7, 7), nz(-7, 7), nz(-7, 7)
+  if a1 * b2 - a2 * b1 ~= 0 then
+    local t = string.format("%dx+%dy=%d, %dx+%dy=%d", a1, b1, a1 * sx + b1 * sy, a2, b2, a2 * sx + b2 * sy)
+    local r = run(t)
+    ok(r, t .. " solved")
+    if r then
+      for _, v in ipairs(r.variants) do ok(v.answer == "(" .. sx .. ", " .. sy .. ")", t .. " [" .. v.label .. "] -> " .. v.answer) end
+      stepsHold(r, { x = sx, y = sy }, t)
+    end
+  end
+
+  -- expand a product, check numerically
+  local e1, e2, e3, e4 = nz(-6, 6), rint(-9, 9), nz(-6, 6), rint(-9, 9)
+  local te = string.format("(%dx+%d)(%dx+%d)", e1, e2, e3, e4)
+  local re = run(te, "expand")
+  ok(re, te .. " solved")
+  if re then
+    local p = P.fromAst(P.parse(ans(re)))
+    for _, x in ipairs({ -2, 0, 3 }) do ok(math.abs(P.evalAt(p, { x = x }) - (e1 * x + e2) * (e3 * x + e4)) < 1e-9, te .. " -> " .. ans(re)) end
+  end
+
+  -- factor an expanded product, re-expand must match
+  local f = P.fromAst(P.parse(te))
+  local tf = "factor " .. require("fmt").poly(f)
+  local rf = P.nterms(f) > 1 and run(tf) -- a single term has nothing to factor
+  ok(rf or P.nterms(f) < 2, tf .. " solved")
+  if rf and rf.factors then
+    local prod = rf.factors.g
+    for _, q in ipairs(rf.factors.list) do prod = P.mul(prod, q) end
+    ok(P.eq(prod, f), tf .. " -> " .. ans(rf))
+  end
+end
+
+print(string.format("%d passed, %d failed", pass, fail))
+os.exit(fail == 0 and 0 or 1)
