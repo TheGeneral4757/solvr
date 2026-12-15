@@ -266,6 +266,11 @@ local function result(gc)
   local acc = accentOf(S.solverId)
   T.titleBar(gc, { groupName(S.solverId), r.title }, acc, S.multi and (S.multi.i .. "/" .. #S.multi.parts) or nil)
   local y = T.BAR + 4
+  if S.multi then
+    local L = MD.layout(gc, MD.pretty(S.multi.parts[S.multi.i]), F().text, false, W - 2 * PAD)
+    MD.draw(gc, L, PAD, y, { color = T.MUTED })
+    y = y + L.h + 4
+  end
   if r.key and r.key ~= v.answer then
     local L = MD.layout(gc, r.key, F().math, false, W - 2 * PAD)
     MD.draw(gc, L, PAD, y, { color = T.TEXT })
@@ -293,11 +298,19 @@ local function result(gc)
 end
 
 -- Split "lhs = rhs" (one top-level " = ", no "or").
+-- "L rel R" with exactly one relation sign: L, R, sign.
+local RELS = { " = ", " < ", " > ", " \226\137\164 ", " \226\137\165 " }
 local function splitEq(m)
-  if not m or m:find(" or ") then return nil end
-  local a, b = m:find(" = ", 1, true)
-  if not a or m:find(" = ", b + 1, true) then return nil end
-  return m:sub(1, a - 1), m:sub(b + 1)
+  if not m or m:find(" or ") or m:find(" and ") then return nil end
+  local found
+  for _, r in ipairs(RELS) do
+    local a, b = m:find(r, 1, true)
+    if a then
+      if found or m:find(r, b + 1, true) then return nil end
+      found = { m:sub(1, a - 1), m:sub(b + 1), r:sub(2, -2) }
+    end
+  end
+  if found then return found[1], found[2], found[3] end
 end
 
 local function changeText(c)
@@ -337,7 +350,7 @@ local function steps(gc)
       gc:drawString(s.section, PAD, y, "top")
       y = y + f.text + 6
     end
-    local l, rr = splitEq(math_)
+    local l, rr, rel = splitEq(math_)
     local Ll, Lr, Lm
     local mathColor = s.check == "ok" and T.OK or (s.check == "bad" and T.BAD or T.TEXT)
     if l then
@@ -350,7 +363,7 @@ local function steps(gc)
       T.font(gc, f.small, "b"); T.col(gc, T.dim(acc, 0.9))
       local cw = gc:getStringWidth(ct)
       gc:drawString(ct, x0 + eqX - cw, y - 3, "top")
-      gc:drawString(ct, x0 + eqX + 12 + math.max(0, prevRw - cw), y - 3, "top")
+      gc:drawString(ct, x0 + eqX + 16 + math.max(0, prevRw - cw), y - 3, "top")
       y = y + f.small + 3
     end
     -- label: right side if it fits, else its own line
@@ -359,8 +372,8 @@ local function steps(gc)
     local lw = gc:getStringWidth(label)
     local mathW
     if l then
-      Lr = MD.layout(gc, rr, f.math, s.key, avail - eqX - 12)
-      mathW = eqX + 12 + Lr.w
+      Lr = MD.layout(gc, rr, f.math, s.key, avail - eqX - 16)
+      mathW = eqX + 16 + Lr.w
     else
       Lm = MD.layout(gc, MD.pretty(math_), f.math, s.key, avail)
       mathW = Lm.w
@@ -380,8 +393,8 @@ local function steps(gc)
       local ay = y + math.max(0, MD.ascent(Ll) - MD.ascent(Lr))
       local base = y + math.max(MD.ascent(Ll), MD.ascent(Lr))
       T.font(gc, f.math, s.key and "b" or "r"); T.col(gc, T.TEXT)
-      gc:drawString("=", x0 + eqX + 3, base, "baseline")
-      MD.draw(gc, Lr, x0 + eqX + 12, ay, { color = mathColor, hl = hlR, hlColor = acc })
+      gc:drawString(rel, x0 + eqX + 4, base, "baseline")
+      MD.draw(gc, Lr, x0 + eqX + 16, ay, { color = mathColor, hl = hlR, hlColor = acc })
       h = math.max(Ll.h, Lr.h) + math.abs(MD.ascent(Ll) - MD.ascent(Lr))
       prevL, prevR, prevRw = l, rr, Lr.w
     else

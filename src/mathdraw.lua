@@ -190,7 +190,7 @@ measure = function(gc, n, size)
     measure(gc, n.n, s2); measure(gc, n.d, s2)
     fdepth = fdepth - 1
     n.axis = math.floor(size * 0.33 + 0.5)
-    n.w = math.max(n.n.w, n.d.w) + 4
+    n.w = math.max(n.n.w, n.d.w) + 8
     n.a = n.axis + 2 + n.n.a + desc(n.n)
     n.dd = n.d.a + desc(n.d) + 2 - n.axis
   elseif n.k == "pow" then
@@ -254,7 +254,7 @@ draw = function(gc, n, x, base, o)
   elseif n.k == "frac" then
     local bar = base - n.axis
     col(gc, o.color)
-    gc:fillRect(x + 1, bar, n.w - 2, 1)
+    gc:fillRect(x + 3, bar, n.w - 6, 1)
     draw(gc, n.n, x + math.floor((n.w - n.n.w) / 2), bar - 2 - desc(n.n), o)
     draw(gc, n.d, x + math.floor((n.w - n.d.w) / 2), bar + 2 + n.d.a, o)
   elseif n.k == "pow" then

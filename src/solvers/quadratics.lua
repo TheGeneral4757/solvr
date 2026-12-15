@@ -318,7 +318,7 @@ C.add {
     local p = yQuad(ctx)
     if not p then return nil end
     if ctx.hints.vtx then return 120 end
-    if #ctx.eqs == 1 then return 60 end
+    if #ctx.eqs == 1 and not P.hasGroups(ctx.eqs[1].la) and not P.hasGroups(ctx.eqs[1].ra) then return 60 end
   end,
   solve = function(ctx)
     local p, v = yQuad(ctx)
@@ -460,7 +460,7 @@ C.add {
     end
     local ans, pieces
     local R1, R2 = s and F.new(-ib - s, 2 * ia) or r1, s and F.new(-ib + s, 2 * ia) or r2
-    local lt, gt = closed and "<=" or "<", closed and ">=" or ">"
+    local lt, gt = closed and "\226\137\164" or "<", closed and "\226\137\165" or ">"
     if r1 == r2 then
       if wantPos then ans = closed and "All real numbers" or ("All real numbers except " .. v .. " = " .. r1t)
       else ans = closed and (v .. " = " .. r1t) or "No solution" end

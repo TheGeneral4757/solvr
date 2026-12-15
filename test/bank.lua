@@ -92,6 +92,30 @@ local fixed = {
   { "x^4-16", "(x - 2)(x + 2)(x^2 + 4)" },
   { "x^2+6x+9", "(x + 3)^2" },
   { "x^3+2x^2+3x+6", "(x^2 + 3)(x + 2)" },
+  { "|2x-3|=7", "x = 5 or x = -2" },
+  { "2|x+1|-3=5", "x = 3 or x = -5" },
+  { "|x-4|=-2", "No solution" },
+  { "|x-4|=0", "x = 4" },
+  { "x^2+2x+5=0", "No real solutions" },
+  { "disc x^2+2x+5", "D = -16: No real solutions (2 complex)" },
+  { "disc x^2-6x+9", "D = 0: 1 real solution (a double root)" },
+  { "vtx x^2-4x+1", "y = (x - 2)^2 - 3" },
+  { "vertex y=-2x^2+8x-3", "y = -2(x - 2)^2 + 5" },
+  { "y=2(x+1)^2-8", "y = 2x^2 + 4x - 6" },
+  { "x^2-5x+6<0", "2 < x < 3" },
+  { "x^2-5x+6>=0", "x \226\137\164 2 or x \226\137\165 3" },
+  { "x^2+1>0", "All real numbers" },
+  { "-3x+4>=10", "x \226\137\164 -2" },
+  { "2x-5<3x+1", "x > -6" },
+  { "-3<2x+1<=7", "-2 < x \226\137\164 3" },
+  { "6>-2x>=-4", "-3 < x \226\137\164 2" },
+  { "x+1<2 or 3x>9", "x < 1 or x > 3" },
+  { "x>1 and x<5", "1 < x < 5" },
+  { "x<1 and x>5", "No solution" },
+  { "|2x-1|<5", "-2 < x < 3" },
+  { "|x+3|>=2", "x \226\137\164 -5 or x \226\137\165 -1" },
+  { "|x|<-1", "No solution" },
+  { "|x|>-2", "All real numbers" },
 }
 for _, c in ipairs(fixed) do
   local r, _, e = run(c[1])
@@ -207,6 +231,93 @@ for i = 1, 300 do
     local prod = rf.factors.g
     for _, q in ipairs(rf.factors.list) do prod = P.mul(prod, q) end
     ok(P.eq(prod, f), tf .. " -> " .. ans(rf))
+  end
+end
+
+---------------------------------------------------------------- random: new solvers
+-- x is in the answer's number line exactly when the typed inequality holds
+local function inPieces(pcs, x)
+  for _, p in ipairs(pcs) do
+    local lo, hi, loIn, hiIn = p[1], p[2], p[3], p[4]
+    if (x > lo or (loIn and x == lo)) and (x < hi or (hiIn and x == hi)) then return true end
+  end
+  return false
+end
+local CMP = { ["<"] = function(a, b) return a < b - 1e-9 end, ["<="] = function(a, b) return a <= b + 1e-9 end,
+  [">"] = function(a, b) return a > b + 1e-9 end, [">="] = function(a, b) return a >= b - 1e-9 end }
+local function holds(ctx, x)
+  local res = {}
+  for qi, q in ipairs(ctx.ineqs) do
+    local t = true
+    for k = 1, #q.ops do
+      if not CMP[q.ops[k]](P.evalAst(q.asts[k], { x = x }), P.evalAst(q.asts[k + 1], { x = x })) then t = false end
+    end
+    res[qi] = t
+  end
+  if #res == 1 then return res[1] end
+  if ctx.orJoin then return res[1] or res[2] end
+  return res[1] and res[2]
+end
+local function checkIneq(t)
+  local r, ctx, e = run(t)
+  ok(r, t .. " solved " .. tostring(e))
+  if not r then return end
+  local a = ans(r)
+  local pcs = r.graph and r.graph.numline and r.graph.numline.pieces or (a == "All real numbers" and { { -math.huge, math.huge, false, false } } or {})
+  if r.graph and r.graph.curves then return end -- irrational quadratic roots: graph only
+  for x2 = -40, 40 do
+    local x = x2 / 4
+    if inPieces(pcs, x) ~= holds(ctx, x) then ok(false, t .. " -> " .. a .. " wrong at x = " .. x); return end
+  end
+  ok(true, t)
+end
+local OPS = { "<", "<=", ">", ">=" }
+for _ = 1, 300 do
+  local a, b, c, d = nz(-6, 6), rint(-12, 12), rint(-4, 4), rint(-12, 12)
+  local op = OPS[rint(1, 4)]
+  if a ~= c then checkIneq(string.format("%dx+%d%s%dx+%d", a, b, op, c, d)) end
+  local lo, hi = rint(-12, 0), rint(1, 12)
+  checkIneq(string.format("%d%s%dx+%d%s%d", lo, OPS[rint(1, 2)], nz(-4, 4), rint(-6, 6), OPS[rint(1, 2)], hi))
+  checkIneq(string.format("%dx+%d%s%d %s %dx+%d%s%d", nz(-4, 4), rint(-6, 6), OPS[rint(1, 4)], rint(-9, 9), rint(0, 1) == 1 and "or" or "and", nz(-4, 4), rint(-6, 6), OPS[rint(1, 4)], rint(-9, 9)))
+  checkIneq(string.format("%d|%dx+%d|+%d%s%d", nz(-3, 3), nz(-4, 4), rint(-6, 6), rint(-5, 5), op, rint(-9, 9)))
+  local r1, r2, k = rint(-6, 6), rint(-6, 6), nz(-2, 2)
+  checkIneq(string.format("%dx^2+%dx+%d%s0", k, -k * (r1 + r2), k * r1 * r2, op))
+  -- absolute value equation: every answer must satisfy it
+  local te = string.format("%d|%dx+%d|+%d=%d", nz(-3, 3), nz(-4, 4), rint(-6, 6), rint(-5, 5), rint(-9, 9))
+  local re, ce = run(te)
+  ok(re, te .. " solved")
+  if re then
+    for v in ans(re):gmatch("x = ([^ ]+)") do
+      local x = F.num(I.num(v))
+      ok(math.abs(P.evalAst(ce.aeqs[1].la, { x = x }) - P.evalAst(ce.aeqs[1].ra, { x = x })) < 1e-9, te .. " -> " .. ans(re))
+    end
+  end
+  -- vertex form re-expands to the original
+  local qa, qb, qc = nz(-4, 4), rint(-9, 9), rint(-9, 9)
+  local tv = string.format("vertex y=%dx^2+%dx+%d", qa, qb, qc)
+  local rv = run(tv)
+  ok(rv, tv .. " solved")
+  if rv then
+    local rhs = rv.variants[1].answer:match("^y = (.*)$")
+    local p = P.fromAst(P.parse(rhs))
+    ok(P.eq(p, P.fromAst(P.parse(string.format("%dx^2+%dx+%d", qa, qb, qc)))), tv .. " -> " .. rv.variants[1].answer)
+  end
+  -- any quadratic: every method agrees, real answers satisfy it
+  local tq = string.format("%dx^2+%dx+%d=0", qa, qb, qc)
+  local rq = run(tq)
+  ok(rq, tq .. " solved")
+  if rq then
+    for _, v in ipairs(rq.variants) do
+      if v.label ~= "Complex" then
+        for num in v.answer:gmatch("x = ([^ ]+)") do
+          if not num:find("[\194\226]") and not v.answer:find("\194\177") then
+            local x = F.num(I.num(num))
+            ok(math.abs(qa * x * x + qb * x + qc) < 1e-9, tq .. " [" .. v.label .. "] -> " .. v.answer)
+          end
+        end
+      end
+    end
+    stepsHold(rq, {}, tq)
   end
 end
 

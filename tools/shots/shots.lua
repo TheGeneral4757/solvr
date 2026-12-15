@@ -1,0 +1,77 @@
+-- Runs dist/solvr.lua on a fake Nspire and writes each named screen's drawing calls for render.py.
+-- Usage: lua5.1 tools/shots/shots.lua <metrics.lua> <out.txt>
+local root = arg[0]:match("^(.*)/tools/shots/") or "."
+local M = dofile(arg[1])
+local out = assert(io.open(arg[2], "w"))
+local font = { "r", 11 }
+local function width(s)
+  local t, w = M[font[1]][font[2]], 0
+  for ch in s:gmatch("[%z\1-\127\194-\244][\128-\191]*") do w = w + (t[ch] or font[2] * 0.6) end
+  return math.floor(w + 0.5)
+end
+local ops = {}
+local function op(...) local t = { ... }; for i, v in ipairs(t) do t[i] = tostring(v) end; ops[#ops + 1] = table.concat(t, "\t") end
+local gc = {
+  setColorRGB = function(_, r, g, b) op("C", r, g, b) end,
+  setFont = function(_, _, st, sz) font = { st, sz }; op("F", st, sz) end,
+  getStringWidth = function(_, s) return width(s) end,
+  getStringHeight = function() return math.floor(font[2] * 1.45 + 0.5) end,
+  drawString = function(_, s, x, y, a) op("T", math.floor(x), math.floor(y), a or "top", s) end,
+  fillRect = function(_, x, y, w, h) op("R", x, y, w, h) end,
+  drawRect = function(_, x, y, w, h) op("D", x, y, w, h) end,
+  drawLine = function(_, a, b, c, d) op("L", a, b, c, d) end,
+  drawArc = function(_, x, y, w, h, s, e) op("A", x, y, w, h, s, e) end,
+  fillArc = function(_, x, y, w, h, s, e) op("AF", x, y, w, h, s, e) end,
+  setPen = function(_, p) op("P", p) end,
+  clipRect = function(_, m, x, y, w, h) if m == "set" then op("CLIP", x, y, w, h) else op("CLIPR") end end,
+}
+platform = { window = { width = function() return 318 end, height = function() return 212 end, invalidate = function() end } }
+local menu
+toolpalette = { register = function(m) menu = m end, enableCopy = function() end, enablePaste = function() end }
+clipboard = { addText = function() end, getText = function() return "" end }
+timer = { start = function() end, stop = function() end }
+on = {}
+math.evalStr = function(cmd) return "CAS(" .. cmd .. ")" end
+dofile(root .. "/dist/solvr.lua")
+on.construction()
+
+local function shot(name)
+  ops = {}
+  on.paint(gc)
+  out:write("SCREEN\t" .. name .. "\n" .. table.concat(ops, "\n") .. "\n")
+end
+local function k(name, ...) on[name](...) end
+local function typ(s) for ch in s:gmatch("[%z\1-\127\194-\244][\128-\191]*") do on.charIn(ch) end end
+local function home() for _ = 1, 6 do on.escapeKey() end; on.clearKey() end
+local function menuItem(name) for _, g in ipairs(menu) do for i = 2, #g do if g[i][1] == name then g[i][2]() end end end end
+local function solve(t) home(); k("tabKey"); typ(t); k("enterKey") end
+
+local S = arg[3] and arg[3] ~= "" and arg[3] or nil
+shot("01-splash")
+for _ = 1, 10 do on.timer() end
+shot("02-home")
+typ("1"); shot("03-group-lines")
+typ("2"); typ("\226\136\1468 5 \226\136\1464 0"); shot("04-form")
+k("enterKey"); shot("05-result")
+k("enterKey"); shot("06-steps")
+typ("1"); shot("07-steps-explain")
+k("arrowKey", "down"); k("arrowKey", "down"); shot("08-steps-explain-scrolled")
+typ("7"); shot("09-graph"); k("escapeKey")
+typ("3"); shot("10-formula"); k("escapeKey")
+typ("5"); shot("11-teach-1"); k("enterKey"); shot("12-teach-2"); k("enterKey"); shot("13-teach-3"); k("enterKey"); shot("14-teach-4"); k("enterKey"); shot("15-teach-5"); k("escapeKey")
+typ("6"); typ("5x+4y=-20"); k("enterKey"); shot("16-compare")
+home(); k("tabKey"); typ("2x+y=6 (4,-4)"); shot("17-typing"); k("enterKey"); shot("18-pick")
+solve("x^2-4x+1=0"); shot("19-quadratic"); k("enterKey"); shot("20-quadratic-steps")
+solve("3(x-2)=x+4"); k("enterKey"); typ("1"); shot("21-linear-steps")
+solve("|2x-3|=7"); k("enterKey"); shot("22-abs-steps")
+solve("x^2-5x+6<0"); typ("7"); shot("23-numline"); k("escapeKey")
+solve("y=2x+1, 3x+y=11"); k("enterKey"); shot("24-system-steps")
+solve("vtx 2x^2-4x+1"); shot("25-vertex"); k("enterKey"); shot("26-vertex-steps")
+solve("factor 6x^2+x-2"); k("enterKey"); shot("27-factor-steps")
+home(); menuItem("Settings"); shot("28-settings")
+home(); menuItem("About"); shot("29-about")
+home(); typ("?"); shot("30-help"); typ("?"); shot("31-guide")
+solve("x+3=5; 2x-1=7"); shot("32-multi")
+home(); typ("5"); typ("1"); typ("1 -4 1"); shot("33-form-abc")
+if S then for line in S:gmatch("[^;]+") do solve(line); shot("x-" .. line:gsub("[^%w]", "_")); k("enterKey"); typ("1"); shot("x-" .. line:gsub("[^%w]", "_") .. "-steps") end end
+out:close()
