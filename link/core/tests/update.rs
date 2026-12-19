@@ -75,7 +75,7 @@ fn rejects_garbage_build() {
 #[test]
 fn reads_version() {
     let v = version_of(&fresh());
-    assert!(v.map_or(true, |v| is_newer("0.0.0", &v)));
+    assert_eq!(v.as_deref(), Some("2.1.0"));
 }
 
 #[test]
