@@ -231,6 +231,8 @@ local function openGroup(i)
   go("group")
 end
 
+local gridEnter, gridCommit -- grid form (two-column table), defined after formMove
+
 local function openSolver(s)
   S.err = nil
   if s.form then
@@ -238,6 +240,7 @@ local function openSolver(s)
     S.forms[s.id] = vals
     S.form = { id = s.id, idx = 1, vals = vals, ed = { text = vals[s.form.fields[1].k] or "", cur = 0 } }
     S.form.ed.cur = #S.form.ed.text
+    if s.form.grid then gridEnter() end
     go("form")
   else
     S.forced = s.id
@@ -249,7 +252,7 @@ end
 S.openSolver = openSolver
 
 local function formField() return C.byId(S.form.id).form.fields[S.form.idx] end
-local function formStore() local f = formField(); if f.kind == "num" or f.kind == "expr" or not f.kind then S.form.vals[f.k] = S.form.ed.text end end
+local function formStore() local f = formField(); if f.kind == "grid" then return gridCommit() end; if f.kind == "num" or f.kind == "expr" or not f.kind then S.form.vals[f.k] = S.form.ed.text end end
 local function formMove(d)
   local fields = C.byId(S.form.id).form.fields
   formStore()
@@ -258,6 +261,78 @@ local function formMove(d)
   S.form.idx = i
   local t = S.form.vals[fields[i].k]
   S.form.ed = { text = type(t) == "string" and t or "", cur = type(t) == "string" and #t or 0 }
+  if fields[i].kind == "grid" then gridEnter() end
+  return true
+end
+
+---------------------------------------------------------------- grid form
+-- S.form.grid = { rows = { {x, y}, ... } (strings), r, c }; the current cell lives in S.form.ed.
+-- The rows are saved in the form values as one string: "1,2;2,4".
+local GRID_MAX = 50
+local function isGrid() return S.mode == "form" and S.form and S.form.id and formField().kind == "grid" end
+local function gridEd()
+  local g = S.form.grid
+  local t = g.rows[g.r][g.c]
+  S.form.ed = { text = t, cur = #t }
+end
+function gridEnter()
+  local g = S.form.grid or { r = 1, c = 1 }
+  g.rows = {}
+  for row in (S.form.vals[formField().k] or ""):gmatch("[^;]+") do
+    local a, b = row:match("^([^,]*),([^,]*)$")
+    if a then g.rows[#g.rows + 1] = { a, b } end
+  end
+  if #g.rows == 0 then g.rows[1] = { "", "" } end
+  g.r = math.max(1, math.min(g.r, #g.rows))
+  S.form.grid = g
+  gridEd()
+end
+function gridCommit()
+  local g = S.form.grid
+  if not g then return end
+  local t = S.form.ed.text
+  if t:find("ans") then
+    local lv = lastValue()
+    if lv and pcall(I.num, lv) then t = t:gsub("%f[%a]ans%f[%A]", function() return lv end); S.form.ed.text, S.form.ed.cur = t, #t end
+  end
+  g.rows[g.r][g.c] = t
+  local out = {}
+  for _, row in ipairs(g.rows) do if row[1] ~= "" or row[2] ~= "" then out[#out + 1] = row[1] .. "," .. row[2] end end
+  S.form.vals[formField().k] = table.concat(out, ";")
+end
+local function gridGo(r, c)
+  gridCommit()
+  local g = S.form.grid
+  g.r, g.c = r, c
+  gridEd()
+end
+S.gridGo = gridGo
+-- Keys in the grid. Returns true when the key was used here.
+local function gridKey(kind, arg)
+  local g = S.form.grid
+  if kind == "char" then
+    if arg == " " or arg == "," then gridGo(g.r, 3 - g.c)
+    elseif arg:match("^[%d%.%-/ans]$") or arg == "ans" or arg:byte(1) >= 128 then edInsert(S.form.ed, arg); S.err = nil; gridCommit() end
+  elseif kind == "enter" then
+    if g.r == #g.rows then
+      gridCommit()
+      if S.form.ed.text == "" or #g.rows >= GRID_MAX then formMove(1)
+      else g.rows[#g.rows + 1] = { "", "" }; gridGo(g.r + 1, g.c) end
+    else gridGo(g.r + 1, g.c) end
+  elseif kind == "tab" or kind == "left" or kind == "right" then gridGo(g.r, 3 - g.c)
+  elseif kind == "up" then if g.r > 1 then gridGo(g.r - 1, g.c) end
+  elseif kind == "down" then if g.r < #g.rows then gridGo(g.r + 1, g.c) else formMove(1) end
+  elseif kind == "back" then
+    if S.form.ed.text ~= "" then return false end
+    if #g.rows > 1 then
+      table.remove(g.rows, g.r)
+      g.r = math.max(1, g.r - 1)
+      gridEd(); gridCommit()
+    end
+  elseif kind == "clear" then
+    g.rows, g.r, g.c = { { "", "" } }, 1, 1
+    gridEd(); gridCommit()
+  end
   return true
 end
 local function formSolve()
@@ -440,6 +515,7 @@ local resultKeys = {
 
 function on.charIn(ch)
   S.flash = nil
+  if isGrid() and gridKey("char", ch) then redraw() return end
   local m = S.mode
   if m == "splash" then go("home")
   elseif m == "home" then
@@ -502,6 +578,7 @@ end
 
 function on.enterKey()
   S.flash = nil
+  if isGrid() and gridKey("enter") then redraw() return end
   local m = S.mode
   if m == "splash" then go("home")
   elseif m == "home" then
@@ -549,6 +626,7 @@ function on.escapeKey()
 end
 
 function on.tabKey()
+  if isGrid() and gridKey("tab") then redraw() return end
   local m = S.mode
   if m == "home" then S.focus = not S.focus; S.rsel = 0
   elseif m == "form" then if not formMove(1) then formMove(1 - S.form.idx) end
@@ -561,11 +639,13 @@ function on.tabKey()
   redraw()
 end
 function on.backtabKey()
+  if isGrid() and gridKey("tab") then redraw() return end
   if S.mode == "form" then formMove(-1) else on.tabKey() end
   redraw()
 end
 
 function on.backspaceKey()
+  if isGrid() and gridKey("back") then redraw() return end
   local m = S.mode
   if m == "home" then
     if S.box.text ~= "" then S.focus = true; edBack(S.box); S.err = nil
@@ -580,6 +660,7 @@ function on.backspaceKey()
 end
 
 function on.clearKey()
+  if isGrid() and gridKey("clear") then redraw() return end
   local m = S.mode
   if m == "home" then S.box.text, S.box.cur, S.err = "", 0, nil; S.hi = 0
   elseif m == "form" then
@@ -610,6 +691,7 @@ local function history(d)
 end
 
 function on.arrowKey(k)
+  if isGrid() and gridKey(k) then redraw() return end
   local m = S.mode
   if m == "home" then
     if S.focus then
@@ -686,6 +768,9 @@ function on.mouseDown(x, y)
     elseif m == "home" and hit.recent then S.rsel = hit.recent; on.enterKey(); return
     elseif m == "home" and hit.box then S.focus = true
     elseif m == "group" and hit.row then S.gsel = hit.row; on.enterKey(); return
+    elseif m == "form" and hit.cell then
+      if not isGrid() then formStore(); formMove(1 - S.form.idx) end
+      gridGo(hit.cell[1], hit.cell[2])
     elseif m == "form" and hit.field then
       formStore()
       formMove(hit.field - S.form.idx)

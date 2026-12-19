@@ -94,7 +94,13 @@ On the calculator, press the group's digit on the home screen, then the solver's
 | 5 | Domain and range | `domain f(x)=1/(x-2)` | Domain: all x that are allowed; No dividing by 0; No square root of a negative; Range: all y values that come out |
 | 6 | Is it a function? | `function (1,2) (2,3) (1,4)` | A function: every x has only ONE y; Points: no x repeats with a different y; Graph: vertical line test |
 
-## 0 Word problems
+## 0 Stats
+
+| Key | Solver | Type in the box | Formulas (key 3) |
+|---|---|---|---|
+| 1 | Linear regression (best-fit line) | `reg (1,2) (2,4) (3,7)` | Slope: m = (nΣxy - ΣxΣy)/(nΣx^2 - (Σx)^2); Intercept: b = mean y - m(mean x); r = (nΣxy - ΣxΣy)/√((nΣx^2 - (Σx)^2)(nΣy^2 - (Σy)^2)); Residual = y - predicted y |
+
+## Word problems
 
 | Key | Solver | Type in the box | Formulas (key 3) |
 |---|---|---|---|

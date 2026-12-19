@@ -73,5 +73,20 @@ home(); menuItem("About"); shot("29-about")
 home(); typ("?"); shot("30-help"); typ("?"); shot("31-guide")
 solve("x+3=5; 2x-1=7"); shot("32-multi")
 home(); typ("5"); typ("1"); typ("1 -4 1"); shot("33-form-abc")
+-- regression: grid editor, result, each variant's steps, graph
+home(); typ("0"); typ("1"); shot("34-grid-empty")
+for _, p in ipairs({ { "1", "2" }, { "2", "4.5" }, { "3", "5" }, { "4", "8" }, { "5", "9.5" }, { "6", "10" }, { "7", "13" } }) do
+  typ(p[1]); k("tabKey"); typ(p[2]); k("enterKey"); k("tabKey")
+end
+shot("35-grid-filled")
+k("arrowKey", "down")
+typ("9"); k("enterKey"); typ("25"); shot("36-grid-boxes")
+k("enterKey"); shot("37-reg-result")
+k("enterKey"); shot("38-reg-steps")
+k("escapeKey"); k("arrowKey", "right"); k("enterKey"); shot("39-reg-short")
+k("arrowKey", "down"); k("arrowKey", "down"); k("arrowKey", "down"); shot("40-reg-short-scrolled")
+k("escapeKey"); k("arrowKey", "right"); k("enterKey"); shot("41-reg-sums")
+k("escapeKey"); k("arrowKey", "right"); k("enterKey"); shot("42-reg-residuals")
+k("escapeKey"); k("arrowKey", "right"); k("enterKey"); shot("43-reg-predictions"); k("escapeKey"); typ("7"); shot("44-reg-graph"); k("escapeKey")
 if S then for line in S:gmatch("[^;]+") do solve(line); shot("x-" .. line:gsub("[^%w]", "_")); k("enterKey"); typ("1"); shot("x-" .. line:gsub("[^%w]", "_") .. "-steps") end end
 out:close()

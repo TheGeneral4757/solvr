@@ -539,5 +539,66 @@ for _, v in ipairs(rr.variants) do for _, st in ipairs(v.steps) do dtext = dtext
 ok(dtext:find("3%.7") and not dtext:find("3%.73"), "quadratic decimals at 1 place")
 F.places = nil
 
+---------------------------------------------------------------- linear regression
+local function lsq(xs, ys)
+  local n = #xs
+  local mx, my = 0, 0
+  for i = 1, n do mx, my = mx + xs[i], my + ys[i] end
+  mx, my = mx / n, my / n
+  local sxy, sxx, syy = 0, 0, 0
+  for i = 1, n do
+    sxy = sxy + (xs[i] - mx) * (ys[i] - my)
+    sxx = sxx + (xs[i] - mx) ^ 2
+    syy = syy + (ys[i] - my) ^ 2
+  end
+  return sxy / sxx, my - sxy / sxx * mx, syy > 0 and sxy / math.sqrt(sxx * syy) or nil
+end
+local function regErr(t) local good, e = pcall(C.byId("linreg").solve, I.read(t)); return not good and tostring(e) end
+do
+  local r = run("reg (1,2) (2,4) (3,7)")
+  ok(r and ans(r) == "y = 2.5x - 0.6667", "reg fixed -> " .. tostring(r and ans(r)))
+  ok(r and r.key == "r = 0.9934,  r^2 = 0.9868" and r.note:find("strong positive"), "reg r and note")
+  ok(r and #r.variants == 3 and r.variants[2].steps[1].grid and r.variants[3].steps[2].grid, "reg variants and tables")
+  r = run("line of best fit (1,5) (2,3) (3,1)")
+  ok(r and ans(r) == "y = -2x + 7" and r.note:find("perfect negative"), "reg perfect negative")
+  r = run("regression (1,2) (2,2) (3,2)")
+  ok(r and ans(r) == "y = 2" and r.key == "r = undefined", "reg flat line")
+  r = run("reg (0,0) (1,2) (2,1) (3,3) (4,2) predict 5 find 4")
+  ok(r and #r.variants == 4 and r.default == 4 and r.variants[4].answer:find("y(5) = ", 1, true) and r.variants[4].answer:find("x(4) = ", 1, true), "reg predictions")
+  F.places = 2
+  r = run("reg (1,2) (2,4) (3,7)")
+  ok(r and ans(r) == "y = 2.5x - 0.67", "reg uses the decimal places")
+  F.places = nil
+  ok(regErr("reg (1,2)"):find("at least 2"), "reg needs 2 points")
+  ok(regErr("reg (2,1) (2,5)"):find("x values are the same"), "reg all x equal")
+  ok(regErr("reg (1,2) (2,4) predict 1 find x"):find("can't read"), "reg bad predict")
+  r = run("reg (0,3) (0,3) (1,3) find 2")
+  ok(r and r.variants[4].steps[1].check == "bad" and r.variants[4].answer:find("m = 0", 1, true), "reg find x with m = 0")
+  local bt = C.byId("linreg").form.build
+  ok(bt({ rows = "1,2;2,4;3,7", px = "5", py = "" }) == "reg (1,2) (2,4) (3,7) predict 5", "reg form build")
+  ok(bt({ rows = "1,2;;3,7" }) == "reg (1,2) (3,7)", "reg form skips blank rows")
+  ok(not pcall(bt, { rows = "1,2;3," }) and not pcall(bt, { rows = "1,2" }), "reg form errors")
+  for case = 1, 60 do
+    local n = rint(2, 12)
+    local xs, ys, pts, used = {}, {}, {}, {}
+    for i = 1, n do
+      local x
+      repeat x = rint(-20, 20) / (case % 3 == 0 and 2 or 1) until not used[x]
+      used[x] = true
+      xs[i], ys[i] = x, rint(-30, 30) / (case % 4 == 0 and 4 or 1)
+      pts[i] = "(" .. string.format("%g", x) .. "," .. string.format("%g", ys[i]) .. ")"
+    end
+    local text = "reg " .. table.concat(pts, " ")
+    local rs = run(text)
+    ok(rs, text .. " solved")
+    if rs then
+      local m, b, rv = lsq(xs, ys)
+      local f = rs.graph.curves[1].f
+      ok(math.abs(f(0) - b) < 1e-9 and math.abs(f(1) - f(0) - m) < 1e-9, text .. " m, b")
+      ok(not rv or rs.key:find(string.format("r = %.4g", rv), 1, true), text .. " r " .. rs.key .. " want " .. string.format("%.4g", rv or 0))
+    end
+  end
+end
+
 print(string.format("%d passed, %d failed", pass, fail))
 os.exit(fail == 0 and 0 or 1)
