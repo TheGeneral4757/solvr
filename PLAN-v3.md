@@ -117,6 +117,7 @@ Name may change. Rust workspace: one `core` library and its front ends. Every fe
 ### Calculator side for v3.0
 - `on.save` gets `v = 3` and a stable, documented layout (`docs/state.md`) so the PC can read and write it. `on.restore` keeps reading v2 saves.
 - Backup runs by itself on plug-in (a small background service, desktop notification).
+- Hardware check 1 passed 2026-12-19: solvr-link wrote state (history, settings, an Inbox note, link fields) into a v3 build, the calc opened it, James used it and saved, and the state read back correctly.
 - On the calc (James, 2026-12-19): storage readout (saved-data size, room left), an Inbox of what solvr-link sent that isn't opened yet (notes, docs, and short notes or worked problems Claude sends through MCP), an "update ready, plug in to install" notice after a sync, and the last backup time on About.
 
 ### Going public in v3.0
@@ -240,3 +241,4 @@ Same rules as v3.2: solvers have steps and forms, cards are look-ups.
 
 - solvr-link's final name and its GUI home page (v3.4).
 - Whether the subject bar still feels right once it's built.
+- (James, 2026-12-19) Some solver features sit behind the native Nspire menu, mainly "By task". It went there because the native toolpalette errors when it's too big. Move it back in-app when that fits best (likely with the v3.1 subject bar / home rework).
