@@ -2,7 +2,7 @@
 local F = req("frac")
 local P = req("poly")
 local fmt = req("fmt")
-local C = { solvers = {}, groups = {}, VERSION = "2.0.0" }
+local C = { solvers = {}, groups = {}, VERSION = "2.1.0" }
 
 -- Home menu groups: digit key, name, accent color.
 local GROUPS = {

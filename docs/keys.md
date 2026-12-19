@@ -10,14 +10,14 @@ Solvr is built for the keypad: digits pick things, and letters are only needed f
 | `ctrl` + `del` (clear) | Clear the box you are typing in. |
 | `del` | Delete one character. |
 | `?` | Help for this screen. Press again for the full guide. |
-| `menu` | Verbs first (Solve, Simplify, Factor, Graph, Find, Write, Evaluate), each listing the solvers that do it, then every solver by group, plus Home, Settings, Help, About, Clear history. |
+| `menu` | Solvr: By task (pick a verb, then the solver), Home, Settings, Help, About, Clear history. Then every solver by group, Word problems included. |
 | touchpad | Click rows, boxes and answer forms. Scroll lists and steps. |
 
 ## Home
 
 | Key | Does |
 |---|---|
-| `1`-`9`, `0` | Open a group: 1 Lines, 2 Equations, 3 Inequalities, 4 Systems, 5 Quadratics, 6 Polynomials, 7 Rational, 8 Exponents & radicals, 9 Functions, 0 Word problems. |
+| `1`-`9`, `0` | Open a group: 1 Lines, 2 Equations, 3 Inequalities, 4 Systems, 5 Quadratics, 6 Polynomials, 7 Rational, 8 Exponents & radicals, 9 Functions, 0 Stats. |
 | `tab` (or any letter) | Type in the smart box. |
 | `tab` while typing | When the line under the box shows filled values (`Solve a quadratic equation: a=1 b=-4 c=1`), open that solver's guided form with them filled in. |
 | `enter` | Solve what is in the box. |
@@ -34,6 +34,8 @@ Solvr is built for the keypad: digits pick things, and letters are only needed f
 | `1`-`4` | Pick a sign (`<` `<=` `>` `>=`) or a choice. |
 | `ans` | Reuse the last answer. |
 
+Points (Stats) go in a two-column grid: `space` or `tab` switches x and y, `enter` on the last row adds a row (on an empty one it moves on), `up` / `down` move, `del` on an empty box removes the row, `ctrl` + `del` clears the grid.
+
 Forms remember what you typed last time. Brackets close themselves. A live 2D preview shows under the box.
 
 ## Result and steps
@@ -47,6 +49,7 @@ Forms remember what you typed last time. Brackets close themselves. A live 2D pr
 | `5` | Teach mode: a 5-page lesson using your numbers. |
 | `6` | Compare my answer: type yours, and it says whether it matches (equivalent forms count) and which step to check. |
 | `7` | Graph (arrows move, `+` / `-` zoom). |
+| `9` | Rounding: Auto, 1, 2, 3 decimal places. |
 | `0` | Edit the problem and solve again. |
 | `left` / `right` | Other answer form or method (slope-intercept / standard / point-slope, factoring / formula / completing the square, inequality / interval / set-builder, decimal). |
 | `tab` | Steps all at once, or one at a time. |

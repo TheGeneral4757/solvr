@@ -44,6 +44,7 @@ A solver returns a result:
 ```
 
 A step is `{ label, math, why = "...", change = "+5", section = "...", key = true, check = "ok" | "bad" }`.
+Optional: `strike` (byte ranges to cross out), `grid` (a table: `head`, `rows`, `rules`, `bar`, `bracket`, used for long division and sums tables), `detail = true` (arithmetic shown only when Settings > Arithmetic steps is Show).
 `math` is plain text such as `x = (4 ± √12)/2`. The screens draw it in 2D. Copy gives the plain text.
 
 ## How a problem is solved

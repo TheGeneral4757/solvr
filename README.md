@@ -31,7 +31,8 @@ By James Thiessen ([TheGeneral4757](https://github.com/TheGeneral4757)). License
 | 7 | Rational | simplify, multiply/divide, add/subtract with the LCD, excluded values, rational equations |
 | 8 | Exponents & radicals | exponent rules, simplify radicals, rational exponents, radical and exponential equations |
 | 9 | Functions | evaluate, composition, inverse, table of values, domain and range, is it a function |
-| 0 | Word problems | consecutive integers, distance/rate/time, mixture, percent, simple interest |
+| 0 | Stats | linear regression (line of best fit, sums table, residuals, predictions) |
+| menu | Word problems | consecutive integers, distance/rate/time, mixture, percent, simple interest |
 
 ## Install
 
