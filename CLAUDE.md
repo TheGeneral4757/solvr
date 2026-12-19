@@ -32,6 +32,8 @@ Semver. Add a `## [x.y.z] - date` section to `CHANGELOG.md` (the About screen's 
 
 When the calculator is needed, say "turn on calc" in chat, wait about 10 s (background `sleep`), then go on with `./deploy.sh`. `lsusb | grep 0451:e022` shows whether it is connected.
 
+Emulator (no calc needed): `~/GitHub/nspire-emu/send.sh` sends `dist/Solvr.tns` to Firebird (starts it if closed), `~/GitHub/nspire-emu/shot.sh out.png` screenshots it. See that folder's README. The emulator does not replace James's test on the real calc before a tag.
+
 ## Open
 
 - Calculator page: TI.Calculator card XML is unknown. James made a reference document (`calcref`) on the calculator to copy it from. The .tns parts are DES-XOR encrypted; the keystream is in `~/GitHub/Luna/luna.c`.
