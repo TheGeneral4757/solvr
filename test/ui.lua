@@ -215,5 +215,49 @@ for _, g in ipairs(menu) do if #g - 1 > 11 then fails = fails + 1; print("MENU "
 for _, g in ipairs(menu) do if g[1] == "Solvr" then g[2][2]() end end
 expect(paint(), "Factor"); key("charIn", "3"); expect(paint(), "Factor"); key("charIn", "1"); paint(); home()
 
+-- state v3: save layout, v2 loads, round trip, garbage ignored
+home()
+local sv = on.save()
+assert(sv.v == 3 and type(sv.inbox) == "table" and type(sv.link) == "table", "save is not v3")
+on.restore({ v = 2, hist = { "x+1=2" }, settings = { size = 2 } }); assert(#on.save().hist == 1, "v2 save did not load")
+local long = string.rep("a", 9000)
+local v3 = { v = 3,
+  inbox = { { id = "a", kind = "note", title = "Old note", body = "line1\nline2", date = "2026-12-01 10:00", by = "james", opened = true },
+            { id = "b", kind = "problem", title = "Worked problem", body = long, date = "2026-12-19 09:30", by = "claude", opened = false },
+            { id = "c", kind = "bogus", title = "bad kind" }, { id = 5, kind = "note", title = "bad id" }, "junk" },
+  link = { lastBackup = "2026-12-18 20:00", free = 1500000, total = 3000000, update = "3.0.1", synced = 5 } }
+on.restore(v3)
+local back = on.save()
+assert(#back.inbox == 2 and back.inbox[2].opened == false and #back.inbox[2].body == 4000, "inbox not cleaned")
+assert(back.link.lastBackup == "2026-12-18 20:00" and back.link.free == 1500000 and back.link.update == "3.0.1" and back.link.synced == nil, "link not kept")
+local again = on.save(); on.restore(again); assert(#on.save().inbox == 2 and on.save().link.update == "3.0.1", "round trip")
+local many = {}
+for i = 1, 200 do many[i] = { id = "i" .. i, kind = "note", title = "t" .. i, body = "x" } end
+on.restore({ inbox = many, link = "junk" }); assert(#on.save().inbox == 50, "inbox not capped")
+on.restore({ inbox = "junk" }); on.restore({ link = { free = -5, lastBackup = 7 } }); assert(on.save().link.free == nil and on.save().link.lastBackup == nil, "bad link kept")
+on.restore(v3)
+-- home notices, inbox list (newest first, new marked), reader marks opened
+local h = paint(); expect(h, "1 new in Inbox"); expect(h, "Update ready, plug in to install")
+for _, g in ipairs(menu) do if g[1] == "Solvr" then for i = 2, #g do if g[i][1] == "Inbox" then g[i][2]() end end end end
+local ib = paint(); expect(ib, "* Worked problem"); expect(ib, "  Old note")
+assert(ib:find("Worked problem", 1, true) < ib:find("Old note", 1, true), "inbox not newest first")
+expect(key("enterKey"), "from claude"); expect(paint(), "aaaa")
+key("arrowKey", "down"); key("arrowKey", "up")
+key("escapeKey"); expect(paint(), "  Worked problem")
+expect(key("charIn", "2"), "line2"); key("escapeKey"); key("escapeKey")
+assert(not paint():find("new in Inbox", 1, true), "notice stays after all opened")
+on.restore({ inbox = {} });
+for _, g in ipairs(menu) do if g[1] == "Solvr" then for i = 2, #g do if g[i][1] == "Inbox" then g[i][2]() end end end end
+expect(paint(), "Nothing here yet"); home()
+-- About: last backup, saved size, room left
+local function about() for _, g in ipairs(menu) do if g[1] == "Solvr" then for i = 2, #g do if g[i][1] == "About" then g[i][2]() end end end end end
+on.restore(v3); about(); local ab = paint()
+expect(ab, "Last backup: 2026-12-18 20:00"); expect(ab, "Saved data: "); expect(ab, "room left: 1.4 MB"); home()
+on.restore({ link = {} })
+about(); ab = paint(); expect(ab, "James Thiessen. GPL-3.0. No warranty."); expect(ab, "Not affiliated with Texas Instruments")
+expect(key("charIn", "1"), "Free software"); expect(paint(), "trademark of Texas Instruments"); key("arrowKey", "down"); key("escapeKey")
+expect(key("charIn", "2"), "Olivier Armand"); expect(paint(), "libnspire"); key("escapeKey"); expect(paint(), "enter: what")
+expect(ab, "Last backup: never"); expect(ab, "unknown, plug in to"); home()
+
 print(fails == 0 and "UI ok" or (fails .. " UI failures"))
 os.exit(fails == 0 and 0 or 1)
