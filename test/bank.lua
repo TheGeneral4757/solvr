@@ -519,5 +519,25 @@ for _ = 1, 300 do
   end
 end
 
+-- audit fixes: half-typed fraction, unsupported functions, percent change from 0
+ok(pcall(I.read, "1,3/"), "read 1,3/ without crashing")
+ok(not C.choose(I.read("x+sin(2)=3")).auto, "sin is not dropped as a word")
+local pgood, perr = pcall(C.byId("percent").solve, I.read("percent change from 0 to 5"))
+ok(not pgood and tostring(perr):find("undefined"), "percent change from 0 says undefined")
+
+-- rounding (F.places): auto keeps the solver's format; set places round every decimal
+ok(F.round(3.14159) == "3.142", "round auto")
+F.places = 2
+ok(F.round(3.14159) == "3.14" and F.round(2.5) == "2.5" and F.round(-0.001) == "0", "round 2 places")
+ok(F.dec(F.new(1, 3)) == "0.33", "F.dec 2 places")
+F.places = 0
+ok(F.round(2.6) == "3", "round 0 places")
+F.places = 1
+local rr = run("x^2-4x+1=0")
+local dtext = ""
+for _, v in ipairs(rr.variants) do for _, st in ipairs(v.steps) do dtext = dtext .. st[2] .. "\n" end end
+ok(dtext:find("3%.7") and not dtext:find("3%.73"), "quadratic decimals at 1 place")
+F.places = nil
+
 print(string.format("%d passed, %d failed", pass, fail))
 os.exit(fail == 0 and 0 or 1)

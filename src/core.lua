@@ -15,7 +15,8 @@ local GROUPS = {
   { key = "7", name = "Rational", color = { 245, 197, 66 } },
   { key = "8", name = "Exponents & radicals", color = { 255, 107, 107 } },
   { key = "9", name = "Functions", color = { 163, 214, 92 } },
-  { key = "0", name = "Word problems", color = { 217, 179, 140 } },
+  { key = "0", name = "Stats", color = { 120, 200, 230 } },
+  { key = "", name = "Word problems", color = { 217, 179, 140 } }, -- menu only
 }
 for i, g in ipairs(GROUPS) do
   g.list = {}
@@ -59,6 +60,7 @@ end
 -- Either { auto = solver } or { list = {solvers} } or {} when nothing fits.
 -- recent (optional): id -> weight; recently used solvers rank higher in a pick list.
 function C.choose(ctx, recent)
+  if ctx.unsupported then return {} end -- the CAS fallback answers these
   local l = C.candidates(ctx)
   if #l == 0 then return {} end
   if #l == 1 or (l[1].score >= 100 and l[2].score < l[1].score) then return { auto = l[1].s } end
@@ -183,7 +185,7 @@ local function exactOrFloat(a)
   end
   local ok2, v = pcall(P.evalAst, a, {})
   if ok2 and v == v then
-    local s = string.format("%.4g", v)
+    local s = F.round(v)
     return v, s
   end
   return nil, "?"

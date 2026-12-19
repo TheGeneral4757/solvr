@@ -353,7 +353,7 @@ C.add {
     C.step(st, "Combine", ans, "Multiply the outside numbers, and add roots that have the same number inside.").key = true
     local r = C.one("Simplify radicals", nil, ans, st)
     local v = P.evalAst(e, {})
-    if v == v then r.variants[2] = { label = "Decimal", answer = string.format("%.6g", v), steps = st } end
+    if v == v then r.variants[2] = { label = "Decimal", answer = F.round(v, "%.6g"), steps = st } end
     return r
   end,
 }
@@ -422,7 +422,7 @@ C.add {
       elseif neg then exact = "1/" .. exact end
       st[#st].key = true
       local r2 = C.one("Rational exponent", nil, exact, st)
-      r2.variants[2] = { label = "Decimal", answer = string.format("%.6g", v), steps = st }
+      r2.variants[2] = { label = "Decimal", answer = F.round(v, "%.6g"), steps = st }
       return r2
     end
     C.step(st, "Take the " .. rootName(q), (q == 2 and SQ or ("root(" .. base.n .. ", " .. q .. ") = ")) .. (q == 2 and (base.n .. " = ") or "") .. r, "The bottom of the exponent (" .. q .. ") says which root.")
@@ -491,7 +491,7 @@ local function realRoots(p, v, st)
   else
     for _, sgn in ipairs({ -1, 1 }) do
       local x = (-b + sgn * math.sqrt(D)) / (2 * a)
-      out[#out + 1] = { num = x, text = string.format("%.4g", x) }
+      out[#out + 1] = { num = x, text = F.round(x) }
     end
   end
   return out
@@ -538,9 +538,9 @@ C.add {
       local l, r = P.evalAst(e.la, { [v] = x.num }), P.evalAst(e.ra, { [v] = x.num })
       if l == l and math.abs(l - r) < 1e-7 then
         good[#good + 1] = x
-        if x.val then C.check(st, e.la, e.ra, v, x.val) else C.step(st, "Check " .. v .. " = " .. x.text, string.format("%.4g = %.4g", l, r)).check = "ok" end
+        if x.val then C.check(st, e.la, e.ra, v, x.val) else C.step(st, "Check " .. v .. " = " .. x.text, F.round(l) .. " = " .. F.round(r)).check = "ok" end
       else
-        local s = C.step(st, "Extraneous " .. v .. " = " .. x.text, l == l and string.format("%.4g " .. "\226\137\160" .. " %.4g", l, r) or "root of a negative",
+        local s = C.step(st, "Extraneous " .. v .. " = " .. x.text, l == l and F.round(l) .. " \226\137\160 " .. F.round(r) or "root of a negative",
           "It doesn't work in the original equation, so cross it out.")
         s.check = "bad"
       end
@@ -639,12 +639,12 @@ C.add {
     C.step(st, "Different bases", "use logs", "There's no common base, so take the log of both sides.")
     local L = math.log(F.num(c)) / math.log(F.num(S.base))
     C.step(st, "Log both sides", fmt.poly(S.E) .. " = log(" .. tostring(c) .. ")/log(" .. tostring(S.base) .. ")", "log(b^E) = E * log(b), so divide by log(" .. tostring(S.base) .. ").")
-    C.step(st, "Work it out", fmt.poly(S.E) .. string.format(" \226\137\136 %.6g", L))
+    C.step(st, "Work it out", fmt.poly(S.E) .. " \226\137\136 " .. F.round(L, "%.6g"))
     local a1 = F.num(P.coef(S.E, { [v] = 1 }))
     local b1 = F.num(P.coef(S.E, {}))
     local x = (L - b1) / a1
-    C.step(st, "Solve", string.format("%s \226\137\136 %.6g", v, x)).key = true
-    return C.one("Exponential equation", nil, string.format("%s \226\137\136 %.6g", v, x), st)
+    C.step(st, "Solve", v .. " \226\137\136 " .. F.round(x, "%.6g")).key = true
+    return C.one("Exponential equation", nil, v .. " \226\137\136 " .. F.round(x, "%.6g"), st)
   end,
 }
 

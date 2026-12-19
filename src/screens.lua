@@ -124,6 +124,7 @@ local function home(gc)
   y = y + 2
   local cw = math.floor((W - 2 * PAD) / 2)
   for i, g in ipairs(C.groups) do
+    if g.key == "" then break end -- keyless groups live in the menu only
     local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
     local gx, gy = PAD + col * cw, y + row * 15
     T.font(gc, 10, "b"); T.col(gc, g.color)
@@ -290,7 +291,7 @@ local function result(gc)
   if S.flash then y = T.para(gc, S.flash, PAD, y, W - 2 * PAD, T.OK, 9) end
   local hint = {
     "enter steps (" .. #v.steps .. ")   1 explain   3 formula   4 copy",
-    "5 teach   6 compare" .. (r.graph and "   7 graph" or "") .. "   0 edit" .. (S.multi and "   ( ) other" or ""),
+    "5 teach   6 compare" .. (r.graph and "   7 graph" or "") .. "   9 round   0 edit" .. (S.multi and "   ( ) other" or ""),
   }
   T.font(gc, 9); T.col(gc, T.MUTED)
   local hy = math.max(y + 2, H - 28)
@@ -311,6 +312,41 @@ local function splitEq(m)
     end
   end
   if found then return found[1], found[2], found[3] end
+end
+
+-- A table step: s.grid = { head = {...}?, rows = { {...}, ... }, rules = { [n] = true }?, bar = col? }
+-- Cells are plain text, right-aligned. rules[n] draws a line under row n (0 = under the head).
+-- bar = n draws a vertical line after column n (synthetic division). Returns the new y.
+local function gridStep(gc, g, x, y, avail, f, acc)
+  local all = {}
+  if g.head then all[1] = g.head end
+  for _, r in ipairs(g.rows) do all[#all + 1] = r end
+  local off = g.head and 1 or 0
+  local size, widths, total
+  for _, sz in ipairs({ f.math, f.small, 7 }) do
+    size, widths, total = sz, {}, 0
+    T.font(gc, size)
+    for _, r in ipairs(all) do
+      for c, cell in ipairs(r) do widths[c] = math.max(widths[c] or 0, gc:getStringWidth(MD.pretty(cell))) end
+    end
+    for _, w in ipairs(widths) do total = total + w + 10 end
+    if total <= avail then break end
+  end
+  local rh = size + 5
+  for ri, r in ipairs(all) do
+    local cx = x
+    for c, cell in ipairs(r) do
+      local head = g.head and ri == 1
+      T.font(gc, size, head and "b" or "r"); T.col(gc, head and T.MUTED or T.TEXT)
+      local t = MD.pretty(cell)
+      cx = cx + widths[c] + 10
+      gc:drawString(t, cx - 10 - gc:getStringWidth(t), y, "top")
+      if g.bar == c then T.col(gc, T.dim(acc, 0.7)); gc:fillRect(cx - 4, y - 1, 1, rh) end
+    end
+    y = y + rh
+    if g.rules and g.rules[ri - off] then T.col(gc, T.dim(acc, 0.7)); gc:fillRect(x, y - 2, total - 4, 1) end
+  end
+  return y + 2
 end
 
 local function changeText(c)
@@ -350,6 +386,13 @@ local function steps(gc)
       gc:drawString(s.section, PAD, y, "top")
       y = y + f.text + 6
     end
+    if s.grid then
+      T.font(gc, f.small); T.col(gc, T.MUTED)
+      gc:drawString(tostring(i), PAD, y + 2, "top")
+      if s[1] and s[1] ~= "" then gc:drawString(s[1], x0, y, "top"); y = y + f.small + 4 end
+      y = gridStep(gc, s.grid, x0, y, avail, f, acc)
+      prevL, prevR = nil, nil
+    else
     local l, rr, rel = splitEq(math_)
     local Ll, Lr, Lm
     local mathColor = s.check == "ok" and T.OK or (s.check == "bad" and T.BAD or T.TEXT)
@@ -408,6 +451,7 @@ local function steps(gc)
       gc:drawString(label, W - PAD - 4 - lw, y + 2, "top")
     end
     y = y + h + 4
+    end
     if S.explain and s.why then
       y = T.para(gc, (s.why:gsub("%^2", "\194\178"):gsub("%^3", "\194\179")), x0 + 4, y - 1, avail - 4, T.dim(acc, 0.85), f.small, "i", f.small + 3) + 2
     end
@@ -600,7 +644,7 @@ local HELP = {
   pick = { tip = "Your input fits more than one problem type. Pick the one the question asks.", keys = { { "1-6", "pick" }, { "enter", "pick the highlighted one" } } },
   result = { tip = "The answer is in the box. Press enter for the work.",
     keys = { { "enter", "show steps" }, { "1", "explain on/off" }, { "3", "formula card" }, { "4", "copy answer" }, { "5", "teach me" },
-      { "6", "compare my answer" }, { "7", "graph" }, { "0", "edit and solve again" }, { "left/right", "other form or method" },
+      { "6", "compare my answer" }, { "7", "graph" }, { "9", "decimal places: auto, 1, 2, 3" }, { "0", "edit and solve again" }, { "left/right", "other form or method" },
       { "tab", "steps all at once / one at a time" }, { "8 / 2", "step back / forward (one at a time)" }, { "( )", "other problems (when you typed several)" }, { "letters", "start a new problem" } } },
   graph = { tip = "The graph fits the important points. Move around to see more.", keys = { { "arrows", "move" }, { "+ -", "zoom in / out" }, { "esc", "back" } } },
   teach = { tip = "A short lesson with your numbers.", keys = { { "enter right", "next page" }, { "left", "previous page" }, { "esc", "back" } } },

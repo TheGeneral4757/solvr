@@ -70,8 +70,26 @@ F.__tostring = function(a)
   return istr(a.n) .. "/" .. istr(a.d)
 end
 
+-- Decimal places for every decimal shown: nil = auto, else 0-6 (app.lua sets it before solving).
+F.places = nil
+
+-- A float as text: rounded to F.places, or with the auto format (default "%.4g").
+function F.round(v, auto)
+  if v ~= v or v == math.huge or v == -math.huge then return tostring(v) end
+  local s
+  if F.places then
+    s = string.format("%." .. F.places .. "f", v)
+    if F.places > 0 then s = s:gsub("0+$", ""):gsub("%.$", "") end
+  else
+    s = string.format(auto or "%.4g", v)
+  end
+  if s:match("^%-0%.?0*$") then s = s:sub(2) end
+  return s
+end
+
 function F.dec(a)
   if a.d == 1 then return istr(a.n) end
+  if F.places then return F.round(a.n / a.d) end
   local s = string.format("%.6f", a.n / a.d):gsub("0+$", ""):gsub("%.$", "")
   return s
 end

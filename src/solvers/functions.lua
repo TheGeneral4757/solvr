@@ -17,7 +17,7 @@ local function valueOf(f, x)
   return v
 end
 local function vtext(v)
-  if type(v) == "number" then return v ~= v and "undefined" or string.format("%.4g", v) end
+  if type(v) == "number" then return v ~= v and "undefined" or F.round(v) end
   return tostring(v)
 end
 

@@ -11,7 +11,7 @@ for _, g in ipairs(C.groups) do
   local rows = {}
   for _, s in ipairs(C.solvers) do if s.group == g.name then rows[#rows + 1] = s end end
   if #rows > 0 then
-    out[#out + 1] = "## " .. g.key .. " " .. g.name
+    out[#out + 1] = "## " .. (g.key ~= "" and g.key .. " " or "") .. g.name
     out[#out + 1] = ""
     out[#out + 1] = "| Key | Solver | Type in the box | Formulas (key 3) |"
     out[#out + 1] = "|---|---|---|---|"

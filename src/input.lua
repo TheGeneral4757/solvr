@@ -12,6 +12,7 @@ local REL = "[=<>\1\2\3]"
 local OPNAME = { ["<"] = "<", [">"] = ">", [LE] = "<=", [GE] = ">=", [NE] = "!=" }
 
 local function num(s)
+  s = s:gsub("/$", "") -- "3/" while typing "3/4"
   local a, b = s:match("^(%-?[%d%.]+)/([%d%.]+)$")
   if a then return F.parse(a:gsub("^%-", "")) * (a:sub(1, 1) == "-" and -1 or 1) / F.parse(b) end
   local neg = s:sub(1, 1) == "-"
@@ -218,6 +219,11 @@ function M.read(raw)
     ctx.points[#ctx.points + 1] = { x = num(a), y = num(b) }
     return " ; "
   end)
+
+  -- trig and log functions aren't supported: say so instead of dropping the word
+  local fn = s:match("%f[%a](sin)%f[%A]") or s:match("%f[%a](cos)%f[%A]") or s:match("%f[%a](tan)%f[%A]")
+    or s:match("%f[%a](log)%f[%A]") or s:match("%f[%a](ln)%f[%A]")
+  if fn then ctx.unsupported = fn; ctx.errors[#ctx.errors + 1] = fn .. " isn't supported yet" end
 
   -- drop leftover words and punctuation
   s = s:gsub("%a%a%a+", function() wordy = true; return " " end)

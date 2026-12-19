@@ -1,4 +1,5 @@
 -- Solvr: state, solving flow, keys, touchpad, menu and save/restore. Drawing is in screens.lua.
+local F = req("frac")
 local C = req("core")
 local I = req("input")
 local G = req("graph")
@@ -132,7 +133,14 @@ local function show(res, text, id)
   remember(id)
 end
 
+-- Decimal places for a solver: its key-9 override, else the setting (1 = Auto, 2-8 = 0-6).
+local function setPlaces(id)
+  local i = (id and S.places[id]) or S.settings.places
+  F.places = i > 1 and i - 2 or nil
+end
+
 local function runSolver(s, ctx, text)
+  setPlaces(s.id)
   local ok, res = pcall(s.solve, ctx)
   if ok and res then show(res, text, s.id); return true end
   local fb = fallback(ctx, s.name .. ": " .. tostring(res))
@@ -151,7 +159,7 @@ end
 -- Solve one problem text. forced = solver id or nil. Returns true when a screen changed.
 local function solveText(text, forced)
   local lv = lastValue()
-  if lv then text = text:gsub("%f[%a]ans%f[%A]", "(" .. lv .. ")") end
+  if lv and I.num and pcall(I.num, lv) then text = text:gsub("%f[%a]ans%f[%A]", function() return "(" .. lv .. ")" end) end
   local ctx = I.read(text)
   if forced then
     local s = C.byId(forced)
@@ -333,6 +341,8 @@ local SETTINGS = {
   { k = "size", name = "Font size", opts = { "Small", "Normal", "Large" } },
   { k = "sysMethod", name = "Systems method", opts = { "Auto", "Substitution", "Elimination" } },
   { k = "quadMethod", name = "Quadratic method", opts = { "Auto", "Factor", "Formula", "Complete square" } },
+  { k = "places", name = "Decimal places", opts = { "Auto", "0", "1", "2", "3", "4", "5", "6" } },
+  { k = "work", name = "Work style", opts = { "Paper", "Compact" } },
 }
 S.SETTINGS = SETTINGS
 local function settingGet(row)
@@ -353,7 +363,7 @@ local function buildMenu()
   local menu = {}
   for _, g in ipairs(C.groups) do
     if #g.list > 0 then
-      local entry = { g.key .. " " .. g.name }
+      local entry = { (g.key ~= "" and g.key .. " " or "") .. g.name }
       for _, s in ipairs(g.list) do
         entry[#entry + 1] = { s.name, function()
           S.stack = {}
@@ -410,6 +420,19 @@ local resultKeys = {
   ["2"] = function()
     if S.mode == "result" then go("steps"); S.shown = S.one and 1 or 0; return end
     if S.one then S.shown = math.min(stepMax(), S.shown + 1); S.scroll = S.scrollMax or 0 else scroll(30) end
+  end,
+  ["9"] = function()
+    -- cycle Auto / 1 / 2 / 3 places for this solver and solve again
+    local s = S.solverId and C.byId(S.solverId)
+    if not s then return end
+    local cur = S.places[s.id] or S.settings.places
+    S.places[s.id] = ({ [1] = 3, [3] = 4, [4] = 5 })[cur] or 1
+    local var, mode, scrollY = S.var, S.mode, S.scroll
+    runSolver(s, I.read(S.last.text), S.last.text)
+    S.mode, S.scroll = mode, scrollY
+    if S.res.variants[var] then S.var = var end
+    local i = S.places[s.id]
+    S.flash = "Decimal places: " .. (i == 1 and "Auto" or tostring(i - 2))
   end,
   ["("] = function() multiGo(-1) end,
   [")"] = function() multiGo(1) end,
@@ -703,20 +726,28 @@ function on.save()
     for k, v in pairs(vals) do if type(v) == "string" or type(v) == "number" then o[k] = v end end
     forms[id] = o
   end
-  return { v = 2, hist = S.hist, text = S.box.text, settings = S.settings, recent = S.recent, memory = S.memory, forms = forms, lastAnswer = S.lastAnswer }
+  return { v = 2, hist = S.hist, text = S.box.text, settings = S.settings, recent = S.recent, memory = S.memory, forms = forms, lastAnswer = S.lastAnswer, places = S.places }
 end
 
 function on.restore(t)
   if type(t) ~= "table" then return end
-  if type(t.hist) == "table" then S.hist = t.hist end
+  if type(t.hist) == "table" then
+    S.hist = {}
+    for _, h in ipairs(t.hist) do if type(h) == "string" and #S.hist < 30 then S.hist[#S.hist + 1] = h end end
+  end
   if type(t.text) == "string" then S.box.text = t.text; S.box.cur = #t.text end
   if type(t.settings) == "table" then
-    for k, v in pairs(t.settings) do if S.settings[k] ~= nil and type(v) == type(S.settings[k]) then S.settings[k] = v end end
+    local n = {}
+    for _, row in ipairs(SETTINGS) do n[row.k] = #row.opts end
+    for k, v in pairs(t.settings) do
+      if S.settings[k] ~= nil and type(v) == type(S.settings[k]) and (type(v) ~= "number" or (v >= 1 and v <= (n[k] or v))) then S.settings[k] = v end
+    end
   end
   if type(t.recent) == "table" then S.recent = {}; for _, id in ipairs(t.recent) do if C.byId(id) then S.recent[#S.recent + 1] = id end end end
   if type(t.memory) == "table" then for k, v in pairs(t.memory) do if type(v) == "number" then S.memory[k] = v end end end
   if type(t.forms) == "table" then for k, v in pairs(t.forms) do if type(v) == "table" and C.byId(k) then S.forms[k] = v end end end
   if type(t.lastAnswer) == "string" then S.lastAnswer = t.lastAnswer end
+  if type(t.places) == "table" then for k, v in pairs(t.places) do if type(v) == "number" and v >= 1 and v <= 8 then S.places[k] = v end end end
 end
 
 function on.construction()

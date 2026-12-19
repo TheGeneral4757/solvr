@@ -110,7 +110,7 @@ local function sqrtProperty(a, c, v, st)
   C.step(st, "Square root both sides", v .. " = " .. PM .. SQ .. k.n, "Take the square root of both sides. Don't forget + and -.")
   local ans = v .. " = " .. PM .. rootText(m, r)
   if m > 1 then C.step(st, "Simplify the root", ans, SQ .. k.n .. " = " .. SQ .. (m * m) .. " * " .. SQ .. r .. " = " .. rootText(m, r)).key = true end
-  if r > 1 then C.step(st, "Decimals", string.format("%s %s %s%.4g", v, APPROX, PM, math.sqrt(k.n))) end
+  if r > 1 then C.step(st, "Decimals", v .. " " .. APPROX .. " " .. PM .. F.round(math.sqrt(k.n))) end
   return ans
 end
 
@@ -151,7 +151,7 @@ local function formula(a, b, c, v, st)
   if k > 1 or g > 1 then C.step(st, "Simplify the root", ans, SQ .. disc .. " = " .. rootText(k, r) .. ", then divide everything by " .. g .. " if you can.").key = true end
   local x1 = (-b + math.sqrt(disc)) / (2 * a)
   local x2 = (-b - math.sqrt(disc)) / (2 * a)
-  C.step(st, "Decimals", string.format("%s %s %.4g or %.4g", v, APPROX, x1, x2))
+  C.step(st, "Decimals", v .. " " .. APPROX .. " " .. F.round(x1) .. " or " .. F.round(x2))
   return ans, nil, disc
 end
 

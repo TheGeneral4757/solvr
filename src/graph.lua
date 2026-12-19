@@ -2,6 +2,7 @@
 -- spec = { curves = { {f = fn(x)->y} }, vlines = { x }, points = { {x, y, label} },
 --          numline = { pieces = { {lo, hi, loIn, hiIn} }, marks = { x } } }
 local T = req("theme")
+local F = req("frac")
 local G = {}
 
 local INF = math.huge
@@ -48,6 +49,7 @@ end
 
 local function fmtNum(v)
   if math.abs(v - math.floor(v + 0.5)) < 1e-9 then return string.format("%d", math.floor(v + 0.5)) end
+  if F.places then return F.round(v) end
   return (string.format("%.2f", v):gsub("0+$", ""):gsub("%.$", ""))
 end
 
@@ -164,6 +166,7 @@ end
 function G.zoom(view, k)
   local w = view.win
   local cx, hx = (w.xmin + w.xmax) / 2, (w.xmax - w.xmin) / 2 * k
+  if hx < 1e-6 or hx > 1e9 then return end
   w.xmin, w.xmax = cx - hx, cx + hx
   if w.ymin then
     local cy, hy = (w.ymin + w.ymax) / 2, (w.ymax - w.ymin) / 2 * k

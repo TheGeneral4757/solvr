@@ -22,7 +22,7 @@ local function has(ctx, ...)
   return false
 end
 local function t(x) return tostring(x) end
-local function dec(x) local v = F.num(x); return F.isInt(x) and t(x) or string.format("%.4g", v) end
+local function dec(x) local v = F.num(x); return F.isInt(x) and t(x) or F.round(v) end
 
 C.add {
   id = "consecutive", group = G, name = "Consecutive integers", example = "consecutive odd 3 sum 72",
@@ -173,6 +173,7 @@ C.add {
     if s:find("change") or s:find("increase") or s:find("decrease") then
       C.step(st, "Formula", "% change = (new - old)/old * 100", "Compare the change to where you started.")
       C.step(st, "Put in old = " .. t(a) .. ", new = " .. t(b), "(" .. t(b) .. " - " .. t(a) .. ")/" .. t(a) .. " * 100")
+      if F.isZero(a) then error("the old value is 0, so percent change is undefined", 0) end
       local pc = (b - a) / a * 100
       C.step(st, "Work it out", dec(pc) .. "%").key = true
       return C.one("Percent change", nil, dec(F.abs(pc)) .. "% " .. (F.neg(pc) and "decrease" or "increase"), st)
