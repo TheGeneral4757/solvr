@@ -62,7 +62,11 @@ pub fn run(lib: &Path, dev: &dyn Device) -> Result<BackupInfo> {
     f.insert("total".into(), json!(d.total));
     state::set_link(dev, f)?;
     // Compare the next run against the synced file, not the pre-sync one, or every run looks changed.
-    std::fs::write(root(lib).join("latest/Solvr.tns"), dev.download(state::PATH)?)?;
+    let synced = dev.download(state::PATH)?;
+    if let Some(s) = tns::read_state(&synced)? {
+        std::fs::write(root(lib).join("latest/state.json"), serde_json::to_string_pretty(&s)?)?;
+    }
+    std::fs::write(root(lib).join("latest/Solvr.tns"), synced)?;
     log::write(lib, "james", "backup", &format!("saved {} ({} bytes)", info.name, info.bytes))?;
     Ok(info)
 }
