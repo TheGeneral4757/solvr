@@ -117,6 +117,7 @@ local function remember(id)
   while #S.recent > 5 do table.remove(S.recent) end
   for k, w in pairs(S.memory) do S.memory[k] = w * 0.8 end
   S.memory[id] = (S.memory[id] or 0) + 10
+  SC.dirty()
 end
 
 local function show(res, text, id)
@@ -231,12 +232,13 @@ local function openGroup(i)
   go("group")
 end
 
-local function openSolver(s)
+-- vals (optional): field values to open the form with, instead of what was typed last time.
+local function openSolver(s, vals)
   S.err = nil
   if s.form then
-    local vals = S.forms[s.id] or {}
+    vals = vals or S.forms[s.id] or {}
     S.forms[s.id] = vals
-    S.form = { id = s.id, idx = 1, vals = vals, ed = { text = vals[s.form.fields[1].k] or "", cur = 0 } }
+    S.form = { id = s.id, idx = 1, vals = vals, smart = { text = "", cur = 0 }, ed = { text = vals[s.form.fields[1].k] or "", cur = 0 } }
     S.form.ed.cur = #S.form.ed.text
     go("form")
   else
@@ -248,18 +250,32 @@ local function openSolver(s)
 end
 S.openSolver = openSolver
 
-local function formField() return C.byId(S.form.id).form.fields[S.form.idx] end
-local function formStore() local f = formField(); if f.kind == "num" or f.kind == "expr" or not f.kind then S.form.vals[f.k] = S.form.ed.text end end
+local function formField() return C.byId(S.form.id).form.fields[S.form.idx] or { kind = "smart" } end
+local function formStore() if S.form.idx == 0 then return end local f = formField(); if f.kind == "num" or f.kind == "expr" or not f.kind then S.form.vals[f.k] = S.form.ed.text end end
 local function formMove(d)
-  local fields = C.byId(S.form.id).form.fields
+  local s = C.byId(S.form.id)
+  local fields = s.form.fields
   formStore()
   local i = S.form.idx + d
-  if i < 1 or i > #fields then return false end
+  if i < (I.smart(s) and 0 or 1) or i > #fields then return false end
   S.form.idx = i
+  if i == 0 then S.form.ed = S.form.smart; return true end
   local t = S.form.vals[fields[i].k]
   S.form.ed = { text = type(t) == "string" and t or "", cur = type(t) == "string" and #t or 0 }
   return true
 end
+-- Fill the boxes from the type-it-all line, then rest on the last box so enter solves.
+local function formFill()
+  local s = C.byId(S.form.id)
+  local ok, ctx = pcall(I.read, S.form.smart.text)
+  local vals = ok and I.fill(s, ctx)
+  if not vals then S.err = "Couldn't fill the boxes from that"; return end
+  S.err = nil
+  for k in pairs(S.form.vals) do S.form.vals[k] = nil end
+  for k, v in pairs(vals) do S.form.vals[k] = v end
+  formMove(#s.form.fields - S.form.idx)
+end
+
 local function formSolve()
   formStore()
   local s = C.byId(S.form.id)
@@ -359,23 +375,33 @@ end
 S.settingGet = settingGet
 
 ---------------------------------------------------------------- menu
+local VERBS = { "Solve", "Simplify", "Factor", "Graph", "Find", "Write", "Evaluate" }
+local function menuItem(s)
+  return { s.name, function()
+    S.stack = {}
+    if S.mode == "home" and S.box.text:find("%S") then S.forced = s.id; solveBox()
+    else
+      S.group = nil
+      for gi, gg in ipairs(C.groups) do if gg.name == s.group then S.group = gi end end
+      openSolver(s)
+    end
+    redraw()
+  end }
+end
 local function buildMenu()
   local menu = {}
+  -- what a worksheet says first (Factor, Find the vertex, ...), then the topic groups
+  for _, verb in ipairs(VERBS) do
+    local entry = { verb }
+    for _, s in ipairs(C.solvers) do
+      for _, v in ipairs(s.verbs or {}) do if v == verb then entry[#entry + 1] = menuItem(s) end end
+    end
+    if #entry > 1 then menu[#menu + 1] = entry end
+  end
   for _, g in ipairs(C.groups) do
     if #g.list > 0 then
       local entry = { (g.key ~= "" and g.key .. " " or "") .. g.name }
-      for _, s in ipairs(g.list) do
-        entry[#entry + 1] = { s.name, function()
-          S.stack = {}
-          if S.mode == "home" and S.box.text:find("%S") then S.forced = s.id; solveBox()
-          else
-            S.group = nil
-            for gi, gg in ipairs(C.groups) do if gg == g then S.group = gi end end
-            openSolver(s)
-          end
-          redraw()
-        end }
-      end
+      for _, s in ipairs(g.list) do entry[#entry + 1] = menuItem(s) end
       menu[#menu + 1] = entry
     end
   end
@@ -384,7 +410,7 @@ local function buildMenu()
     { "Settings", function() push("settings"); S.ssel = 1; redraw() end },
     { "Help", function() push("guide"); redraw() end },
     { "About", function() push("about"); redraw() end },
-    { "Clear history", function() S.hist, S.recent, S.memory = {}, {}, {}; redraw() end },
+    { "Clear history", function() S.hist, S.recent, S.memory = {}, {}, {}; SC.dirty(); redraw() end },
   }
   toolpalette.register(menu)
   if toolpalette.enableCopy then toolpalette.enableCopy(true) end
@@ -462,7 +488,8 @@ function on.charIn(ch)
     end
   elseif m == "form" then
     local f = formField()
-    if f.kind == "sign" or f.kind == "choice" then
+    if S.form.idx == 0 then edInsert(S.form.ed, ch); S.err = nil
+    elseif f.kind == "sign" or f.kind == "choice" then
       local n = tonumber(ch)
       if n and f.options[n] then
         S.form.vals[f.k] = n
@@ -518,7 +545,8 @@ function on.enterKey()
     local g = C.groups[S.group]
     if g.list[S.gsel] then openSolver(g.list[S.gsel]) end
   elseif m == "form" then
-    if not formMove(1) then formSolve() end
+    if S.form.idx == 0 then formFill()
+    elseif not formMove(1) then formSolve() end
   elseif m == "pick" then
     local s = S.list[S.sel]
     if s then S.mode = "home"; runSolver(s, S.ctx, S.ctxText) end
@@ -550,7 +578,15 @@ end
 
 function on.tabKey()
   local m = S.mode
-  if m == "home" then S.focus = not S.focus; S.rsel = 0
+  if m == "home" then
+    local c = S.focus and SC.analyze(S.box.text)
+    if c and c.vals then
+      local vals = {}
+      for k, v in pairs(c.vals) do vals[k] = v end
+      S.group, S.err = nil, nil
+      openSolver(c.solver, vals)
+      if S.form then formMove(#c.solver.form.fields - 1) end
+    else S.focus = not S.focus; S.rsel = 0 end
   elseif m == "form" then if not formMove(1) then formMove(1 - S.form.idx) end
   elseif m == "result" or m == "steps" then
     S.one = not S.one

@@ -25,7 +25,7 @@ local function t(x) return tostring(x) end
 local function dec(x) local v = F.num(x); return F.isInt(x) and t(x) or F.round(v) end
 
 C.add {
-  id = "consecutive", group = G, name = "Consecutive integers", example = "consecutive odd 3 sum 72",
+  id = "consecutive", verbs = { "Solve", "Find" }, group = G, name = "Consecutive integers", example = "consecutive odd 3 sum 72",
   form = { fields = { { k = "kind", label = "Kind", kind = "choice", options = { "integers", "even", "odd" } }, { k = "n", label = "How many", kind = "num" }, { k = "s", label = "Sum", kind = "num" } },
     build = function(v) return "consecutive " .. ({ "", "even ", "odd " })[v.kind] .. v.n .. " sum " .. v.s end },
   formula = { "Integers: n, n + 1, n + 2, ...", "Even or odd: n, n + 2, n + 4, ..." },
@@ -76,7 +76,7 @@ local function drt(ctx)
 end
 
 C.add {
-  id = "drt", group = G, name = "Distance = rate * time", example = "distance 150 rate 60",
+  id = "drt", verbs = { "Solve", "Find" }, group = G, name = "Distance = rate * time", example = "distance 150 rate 60",
   form = { fields = { { k = "f", label = "Find", kind = "choice", options = { "distance", "rate", "time" } }, { k = "a", label = "First known", kind = "num" }, { k = "b", label = "Second known", kind = "num", note = "Known values in order: distance, rate, time (skip the one you're finding)." } },
     build = function(v)
       local names = { "distance", "rate", "time" }
@@ -119,7 +119,7 @@ C.add {
 }
 
 C.add {
-  id = "mixture", group = G, name = "Mixture", example = "mixture 10 at 50% with 20% to make 30%",
+  id = "mixture", verbs = { "Solve", "Find" }, group = G, name = "Mixture", example = "mixture 10 at 50% with 20% to make 30%",
   form = { fields = { { k = "a", label = "Amount you have", kind = "num" }, { k = "p1", label = "Its %", kind = "num" }, { k = "p2", label = "Adding %", kind = "num" }, { k = "p3", label = "Want %", kind = "num" } },
     build = function(v) return "mixture " .. v.a .. " at " .. v.p1 .. "% with " .. v.p2 .. "% to make " .. v.p3 .. "%" end },
   formula = { "amount * percent + amount * percent = total * percent" },
@@ -146,7 +146,7 @@ C.add {
 }
 
 C.add {
-  id = "percent", group = G, name = "Percent problems", example = "what is 15% of 80",
+  id = "percent", verbs = { "Solve", "Find" }, group = G, name = "Percent problems", example = "what is 15% of 80",
   form = { fields = { { k = "k", label = "Type", kind = "choice", options = { "P% of N", "A is what % of B", "A is P% of what", "% change A to B" } }, { k = "a", label = "First number", kind = "num" }, { k = "b", label = "Second number", kind = "num" } },
     build = function(v)
       if v.k == 1 then return v.a .. "% of " .. v.b end
@@ -203,7 +203,7 @@ C.add {
 }
 
 C.add {
-  id = "interest", group = G, name = "Simple interest", example = "interest 500 at 4% for 3 years",
+  id = "interest", verbs = { "Solve", "Find" }, group = G, name = "Simple interest", example = "interest 500 at 4% for 3 years",
   form = { fields = { { k = "p", label = "Principal (start)", kind = "num" }, { k = "r", label = "Rate %", kind = "num" }, { k = "t", label = "Years", kind = "num" } },
     build = function(v) return "interest " .. v.p .. " at " .. v.r .. "% for " .. v.t .. " years" end },
   formula = { "I = P * r * t", "Total A = P + I", "r as a decimal: 4% = 0.04" },

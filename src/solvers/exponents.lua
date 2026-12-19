@@ -159,8 +159,8 @@ local function oneAst(ctx)
 end
 
 C.add {
-  id = "expRules", group = G, name = "Exponent rules (simplify)", example = "(2x^3y^-2)^3/(4xy)",
-  form = { fields = { { k = "e", label = "Expression", kind = "expr", hint = "like (2x^3y)^2/(4x^-1)" } }, build = function(v) return "exponents " .. v.e end },
+  id = "expRules", verbs = { "Simplify" }, group = G, name = "Exponent rules (simplify)", example = "(2x^3y^-2)^3/(4xy)",
+  form = { fill = I.one("e"), fields = { { k = "e", label = "Expression", kind = "expr", hint = "like (2x^3y)^2/(4x^-1)" } }, build = function(v) return "exponents " .. v.e end },
   formula = { "Product: x^a * x^b = x^(a+b)", "Quotient: x^a / x^b = x^(a-b)", "Power: (x^a)^b = x^(ab)", "(xy)^a = x^a y^a", "Negative: x^-a = 1/x^a", "Zero: x^0 = 1" },
   teach = { spot = "One term with powers multiplied, divided or raised to a power.",
     plan = { "Raise every factor inside ( ) to the outside power (multiply exponents).", "Same letter multiplied: add exponents. Divided: subtract.", "Move negative exponents to the other side of the fraction." },
@@ -301,8 +301,8 @@ local function radVars(e)
 end
 
 C.add {
-  id = "radicals", group = G, name = "Simplify radicals", example = SQ .. "72 + 3" .. SQ .. "8",
-  form = { fields = { { k = "e", label = "Expression", kind = "expr", hint = "like sqrt(72) or sqrt(50x^3)" } }, build = function(v) return "simplify " .. v.e end },
+  id = "radicals", verbs = { "Simplify" }, group = G, name = "Simplify radicals", example = SQ .. "72 + 3" .. SQ .. "8",
+  form = { fill = I.one("e"), fields = { { k = "e", label = "Expression", kind = "expr", hint = "like sqrt(72) or sqrt(50x^3)" } }, build = function(v) return "simplify " .. v.e end },
   formula = { SQ .. "(ab) = " .. SQ .. "a * " .. SQ .. "b", "Pull out perfect squares: 4, 9, 16, 25, 36, 49, 64, 81, 100", "Add only like radicals: 2" .. SQ .. "3 + 5" .. SQ .. "3 = 7" .. SQ .. "3", "No root on the bottom: multiply top and bottom by it" },
   teach = { spot = "A square root that can be made smaller, or roots added, multiplied, or on the bottom.",
     plan = { "Find the biggest perfect square that divides the number under the root.", "Take its root out front.", "Combine roots with the same number inside.", "If there's a root on the bottom, multiply top and bottom by it." },
@@ -368,7 +368,7 @@ end
 local function rootName(q) return q == 2 and "square root" or (q == 3 and "cube root" or (q .. "th root")) end
 
 C.add {
-  id = "ratExp", group = G, name = "Rational exponents", example = "8^(2/3)",
+  id = "ratExp", verbs = { "Evaluate", "Simplify" }, group = G, name = "Rational exponents", example = "8^(2/3)",
   form = { fields = { { k = "b", label = "Base", kind = "num" }, { k = "p", label = "Exponent", kind = "num", hint = "like 2/3 or -1/2" } }, build = function(v) return "(" .. v.b .. ")^(" .. v.p .. ")" end },
   formula = { "x^(1/n) = nth root of x", "x^(m/n) = (nth root of x)^m", "x^(-a) = 1/x^a" },
   teach = { spot = "A number or letter raised to a fraction power.",
@@ -498,8 +498,8 @@ local function realRoots(p, v, st)
 end
 
 C.add {
-  id = "radEq", group = G, name = "Solve a radical equation", example = SQ .. "(x+3)=x-3",
-  form = { fields = { { k = "eq", label = "Equation", kind = "expr", hint = "like sqrt(2x-1)+2=5" } }, build = function(v) return v.eq end },
+  id = "radEq", verbs = { "Solve" }, group = G, name = "Solve a radical equation", example = SQ .. "(x+3)=x-3",
+  form = { fill = I.one("eq"), fields = { { k = "eq", label = "Equation", kind = "expr", hint = "like sqrt(2x-1)+2=5" } }, build = function(v) return v.eq end },
   formula = { "Get the root alone", "Square both sides", "Check every answer (squaring can add fake ones)" },
   teach = { spot = "An equation with the letter under a square root.",
     plan = { "Get the square root alone on one side.", "Square both sides.", "Solve.", "Check each answer in the ORIGINAL equation. Cross out the ones that don't work." },
@@ -580,8 +580,8 @@ local function logInt(n, g)
 end
 
 C.add {
-  id = "expEq", group = G, name = "Solve an exponential equation", example = "2^(x+1)=32",
-  form = { fields = { { k = "eq", label = "Equation", kind = "expr", hint = "like 3^(2x)=27^(x-1)" } }, build = function(v) return v.eq end },
+  id = "expEq", verbs = { "Solve" }, group = G, name = "Solve an exponential equation", example = "2^(x+1)=32",
+  form = { fill = I.one("eq"), fields = { { k = "eq", label = "Equation", kind = "expr", hint = "like 3^(2x)=27^(x-1)" } }, build = function(v) return v.eq end },
   formula = { "Same base: if b^m = b^n then m = n", "Write numbers as powers: 8 = 2^3, 27 = 3^3, 1/9 = 3^(-2)", "(b^m)^n = b^(mn)" },
   teach = { spot = "The letter is up in an exponent.",
     plan = { "Write both sides as powers of the same base.", "Set the exponents equal.", "Solve that equation." },

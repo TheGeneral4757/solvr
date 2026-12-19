@@ -217,8 +217,8 @@ local function graphOf(ctx, vars, s)
 end
 
 C.add {
-  id = "system", group = G, name = "System of 2 equations", example = "y=2x+1, 3x+y=11",
-  form = { fields = { { k = "e1", label = "(1)", kind = "expr", hint = "like y=2x+1" }, { k = "e2", label = "(2)", kind = "expr", hint = "like 3x+y=11" } },
+  id = "system", verbs = { "Solve", "Graph" }, group = G, name = "System of 2 equations", example = "y=2x+1, 3x+y=11",
+  form = { fill = I.list({ "e1", "e2" }), fields = { { k = "e1", label = "(1)", kind = "expr", hint = "like y=2x+1" }, { k = "e2", label = "(2)", kind = "expr", hint = "like 3x+y=11" } },
     build = function(v) return v.e1 .. ", " .. v.e2 end },
   formula = { "Substitution: solve one for a letter, plug into the other", "Elimination: add or subtract to cancel a letter" },
   teach = { spot = "Two equations with two letters: find the point that works in both.",
@@ -297,8 +297,8 @@ local function elim(st, ra, ia, rb, ib, k, vars, tag)
 end
 
 C.add {
-  id = "system3", group = "Systems", name = "System of 3 equations", example = "x+y+z=6, 2x-y+z=3, x+2y-z=2",
-  form = { fields = { { k = "e1", label = "(1)", kind = "expr", hint = "like x+y+z=6" }, { k = "e2", label = "(2)", kind = "expr", hint = "like 2x-y+z=3" }, { k = "e3", label = "(3)", kind = "expr", hint = "like x+2y-z=2" } },
+  id = "system3", verbs = { "Solve" }, group = "Systems", name = "System of 3 equations", example = "x+y+z=6, 2x-y+z=3, x+2y-z=2",
+  form = { fill = I.list({ "e1", "e2", "e3" }), fields = { { k = "e1", label = "(1)", kind = "expr", hint = "like x+y+z=6" }, { k = "e2", label = "(2)", kind = "expr", hint = "like 2x-y+z=3" }, { k = "e3", label = "(3)", kind = "expr", hint = "like x+2y-z=2" } },
     build = function(v) return v.e1 .. ", " .. v.e2 .. ", " .. v.e3 end },
   formula = { "Pick one letter to get rid of", "Use two different pairs of equations", "Solve the 2-letter system, then back-substitute" },
   teach = { spot = "Three equations with three letters (x, y, z).",

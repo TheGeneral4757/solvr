@@ -3,6 +3,12 @@
 All notable changes to Solvr. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions: [SemVer](https://semver.org/).
 
 ## [Unreleased]
+### Added
+- Live hint under the smart box with the detected solver and its filled values; `tab` opens that solver's form already filled in.
+- Type-it-all line on guided forms: type the problem, `enter` fills the boxes.
+- Menu lists verbs first (Solve, Simplify, Factor, Graph, Find, Write, Evaluate).
+### Changed
+- Home screen reads and detects once per text change instead of on every repaint.
 
 ## [2.0.0] - 2026-12-14
 ### Added

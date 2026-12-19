@@ -26,8 +26,8 @@ end
 local EQ = { k = "eq", label = "Equation", kind = "expr", hint = "like 3(x-2)=x+4" }
 
 C.add {
-  id = "linear1", group = G, name = "Solve a linear equation", example = "3(x-2)=x+4",
-  form = { fields = { EQ }, build = function(v) return v.eq end },
+  id = "linear1", verbs = { "Solve" }, group = G, name = "Solve a linear equation", example = "3(x-2)=x+4",
+  form = { fill = I.one("eq"), fields = { EQ }, build = function(v) return v.eq end },
   formula = { "Do the same thing to both sides", "Undo + and - first, then * and /" },
   teach = { spot = "One letter, no powers: get the letter alone on one side.",
     plan = { "Distribute and combine like terms on each side.", "Move the letter terms to one side.", "Move the numbers to the other side.", "Divide by the number in front of the letter.", "Check by putting the answer back in." } },
@@ -55,8 +55,8 @@ C.add {
 }
 
 C.add {
-  id = "absEq", group = G, name = "Absolute value equation", example = "|2x-3|=7",
-  form = { fields = { { k = "eq", label = "Equation", kind = "expr", hint = "like abs(2x-3)=7" } }, build = function(v) return v.eq end },
+  id = "absEq", verbs = { "Solve" }, group = G, name = "Absolute value equation", example = "|2x-3|=7",
+  form = { fill = I.one("eq"), fields = { { k = "eq", label = "Equation", kind = "expr", hint = "like abs(2x-3)=7" } }, build = function(v) return v.eq end },
   formula = { "If |A| = c and c > 0: A = c or A = -c", "If |A| = 0: A = 0", "If |A| = a negative: no solution" },
   teach = { spot = "There are absolute value bars |...| with a letter inside.",
     plan = { "Get the |...| part alone.", "Split into two equations: inside = number, inside = -number.", "Solve both.", "Check both answers." },
@@ -134,8 +134,8 @@ local function absGeneral(la, ra)
 end
 
 C.add {
-  id = "absEqVar", group = G, name = "Absolute value equation (letter on both sides)", example = "|2x-1|=x+4",
-  form = { fields = { { k = "eq", label = "Equation", kind = "expr", hint = "like abs(2x-1)=x+4" } }, build = function(v) return v.eq end },
+  id = "absEqVar", verbs = { "Solve" }, group = G, name = "Absolute value equation (letter on both sides)", example = "|2x-1|=x+4",
+  form = { fill = I.one("eq"), fields = { { k = "eq", label = "Equation", kind = "expr", hint = "like abs(2x-1)=x+4" } }, build = function(v) return v.eq end },
   formula = { "|A| = B  ->  A = B or A = -B", "Check every answer: B can't be negative" },
   teach = { spot = "Absolute value bars, and the letter is also outside the bars.",
     plan = { "Get the |...| part alone.", "Split: inside = other side, or inside = -(other side).", "Solve both.", "Check both in the original. Throw out any that don't work." },
@@ -204,8 +204,8 @@ C.add {
 }
 
 C.add {
-  id = "literal", group = G, name = "Solve for a letter", example = "solve for h A=1/2bh",
-  form = { fields = { { k = "eq", label = "Equation", kind = "expr", hint = "like A=1/2bh" }, { k = "v", label = "Solve for", kind = "expr", hint = "one letter, like h" } },
+  id = "literal", verbs = { "Solve" }, group = G, name = "Solve for a letter", example = "solve for h A=1/2bh",
+  form = { fill = I.all(I.one("eq"), I.solvefor), fields = { { k = "eq", label = "Equation", kind = "expr", hint = "like A=1/2bh" }, { k = "v", label = "Solve for", kind = "expr", hint = "one letter, like h" } },
     build = function(v) return "solve for " .. v.v .. " " .. v.eq end },
   formula = { "Treat the other letters like numbers" },
   teach = { spot = "A formula with several letters, and you need one letter by itself.",

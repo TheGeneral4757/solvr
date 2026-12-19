@@ -22,8 +22,8 @@ local function vtext(v)
 end
 
 C.add {
-  id = "fEval", group = G, name = "Evaluate a function", example = "f(x)=2x^2-3x+1 f(-2)",
-  form = { fields = { { k = "f", label = "f(x) =", kind = "expr", hint = "like 2x^2-3x+1" }, { k = "x", label = "x =", kind = "num" } },
+  id = "fEval", verbs = { "Evaluate" }, group = G, name = "Evaluate a function", example = "f(x)=2x^2-3x+1 f(-2)",
+  form = { fill = I.all(I.fns({ "f" }), I.at), fields = { { k = "f", label = "f(x) =", kind = "expr", hint = "like 2x^2-3x+1" }, { k = "x", label = "x =", kind = "num" } },
     build = function(v) return "f(x)=" .. v.f .. " f(" .. v.x .. ")" end },
   formula = { "f(3) means: put 3 in for x" },
   teach = { spot = "A function and a number in its parentheses, like f(3).",
@@ -48,8 +48,8 @@ C.add {
 }
 
 C.add {
-  id = "fComp", group = G, name = "Composition f(g(x))", example = "f(x)=x^2+1 g(x)=2x-3 f(g(x))",
-  form = { fields = { { k = "f", label = "f(x) =", kind = "expr", hint = "like x^2+1" }, { k = "g", label = "g(x) =", kind = "expr", hint = "like 2x-3" } },
+  id = "fComp", verbs = { "Evaluate", "Find" }, group = G, name = "Composition f(g(x))", example = "f(x)=x^2+1 g(x)=2x-3 f(g(x))",
+  form = { fill = I.fns({ "f", "g" }), fields = { { k = "f", label = "f(x) =", kind = "expr", hint = "like x^2+1" }, { k = "g", label = "g(x) =", kind = "expr", hint = "like 2x-3" } },
     build = function(v) return "f(x)=" .. v.f .. " g(x)=" .. v.g .. " f(g(x))" end },
   formula = { "f(g(x)): put all of g(x) in for x in f", "Work from the inside out" },
   teach = { spot = "One function inside another, like f(g(x)) or (f o g)(x).",
@@ -82,8 +82,8 @@ C.add {
 }
 
 C.add {
-  id = "fInverse", group = G, name = "Inverse function", example = "inverse f(x)=3x-2",
-  form = { fields = { { k = "f", label = "f(x) =", kind = "expr", hint = "like 3x-2" } }, build = function(v) return "inverse f(x)=" .. v.f end },
+  id = "fInverse", verbs = { "Find", "Write" }, group = G, name = "Inverse function", example = "inverse f(x)=3x-2",
+  form = { fill = I.fns({ "f" }), fields = { { k = "f", label = "f(x) =", kind = "expr", hint = "like 3x-2" } }, build = function(v) return "inverse f(x)=" .. v.f end },
   formula = { "Write y = f(x)", "Swap x and y", "Solve for y: that's the inverse" },
   teach = { spot = "The question asks for the inverse, f^-1(x).",
     plan = { "Replace f(x) with y.", "Switch x and y.", "Solve for y.", "Replace y with f^-1(x)." },
@@ -126,8 +126,8 @@ local function tableFn(ctx)
 end
 
 C.add {
-  id = "fTable", group = G, name = "Table of values", example = "table f(x)=x^2-2x -2..3",
-  form = { fields = { { k = "f", label = "y =", kind = "expr", hint = "like x^2-2x" }, { k = "a", label = "from x =", kind = "num" }, { k = "b", label = "to x =", kind = "num" } },
+  id = "fTable", verbs = { "Evaluate" }, group = G, name = "Table of values", example = "table f(x)=x^2-2x -2..3",
+  form = { fill = I.all(I.fns({ "f" }), I.range), fields = { { k = "f", label = "y =", kind = "expr", hint = "like x^2-2x" }, { k = "a", label = "from x =", kind = "num" }, { k = "b", label = "to x =", kind = "num" } },
     build = function(v) return "table y=" .. v.f .. " " .. v.a .. ".." .. v.b end },
   formula = { "Pick x values, put each in, write down y" },
   teach = { spot = "Make a table, or find points to graph.",
@@ -195,8 +195,8 @@ local function restrictions(e, v, out, st)
 end
 
 C.add {
-  id = "fDomain", group = G, name = "Domain and range", example = "domain f(x)=1/(x-2)",
-  form = { fields = { { k = "f", label = "f(x) =", kind = "expr", hint = "like sqrt(x-3)+1" } }, build = function(v) return "domain f(x)=" .. v.f end },
+  id = "fDomain", verbs = { "Find" }, group = G, name = "Domain and range", example = "domain f(x)=1/(x-2)",
+  form = { fill = I.fns({ "f" }), fields = { { k = "f", label = "f(x) =", kind = "expr", hint = "like sqrt(x-3)+1" } }, build = function(v) return "domain f(x)=" .. v.f end },
   formula = { "Domain: all x that are allowed", "No dividing by 0", "No square root of a negative", "Range: all y values that come out" },
   teach = { spot = "The question asks for the domain or range.",
     plan = { "Start with all real numbers.", "Take out x values that make a bottom 0.", "Keep only x values that make what's under a root 0 or more.", "Range: think about what y values the graph reaches." } },
@@ -289,7 +289,7 @@ C.add {
 }
 
 C.add {
-  id = "isFunction", group = G, name = "Is it a function?", example = "function (1,2) (2,3) (1,4)",
+  id = "isFunction", verbs = { "Find" }, group = G, name = "Is it a function?", example = "function (1,2) (2,3) (1,4)",
   form = { fields = { { k = "e", label = "Points or equation", kind = "expr", hint = "like (1,2) (2,3) (1,4)" } }, build = function(v) return "function " .. v.e end },
   formula = { "A function: every x has only ONE y", "Points: no x repeats with a different y", "Graph: vertical line test" },
   teach = { spot = "The question asks if a relation (points, a graph or an equation) is a function.",

@@ -175,8 +175,8 @@ local h = function(ctx, k) return ctx.hints[k] end
 
 ---------------------------------------------------------------- solvers
 C.add {
-  id = "slope2", group = G, name = "Slope from 2 points", example = "(-8,5) (-4,0)  or  -8 5 -4 0",
-  form = { fields = TWO_PTS, build = function(v) return "slope " .. pt(v, "x1", "y1") .. " " .. pt(v, "x2", "y2") end },
+  id = "slope2", verbs = { "Find" }, group = G, name = "Slope from 2 points", example = "(-8,5) (-4,0)  or  -8 5 -4 0",
+  form = { fill = I.pts, fields = TWO_PTS, build = function(v) return "slope " .. pt(v, "x1", "y1") .. " " .. pt(v, "x2", "y2") end },
   formula = { F_SLOPE },
   teach = { spot = "You are given two points and asked how steep the line between them is.",
     plan = { "Write the slope formula.", "Put the y values on top and the x values on the bottom, in the same order.", "Subtract and simplify the fraction." },
@@ -197,8 +197,8 @@ C.add {
 }
 
 C.add {
-  id = "line2", group = G, name = "Line through 2 points", example = "line (-8,5) (-4,0)",
-  form = { fields = TWO_PTS, build = function(v) return "line " .. pt(v, "x1", "y1") .. " " .. pt(v, "x2", "y2") end },
+  id = "line2", verbs = { "Write", "Find", "Graph" }, group = G, name = "Line through 2 points", example = "line (-8,5) (-4,0)",
+  form = { fill = I.pts, fields = TWO_PTS, build = function(v) return "line " .. pt(v, "x1", "y1") .. " " .. pt(v, "x2", "y2") end },
   formula = { F_SLOPE, F_PS, F_SI },
   teach = { spot = "You are given two points and asked for the equation of the line through them.", plan = LINE_PLAN },
   detect = function(ctx)
@@ -221,8 +221,8 @@ C.add {
 }
 
 C.add {
-  id = "pointslope", group = G, name = "Line from slope + point", example = "slope 3 (2,1)",
-  form = { fields = { { k = "m", label = "Slope m", kind = "num", full = true }, PT[1], PT[2] },
+  id = "pointslope", verbs = { "Write", "Graph" }, group = G, name = "Line from slope + point", example = "slope 3 (2,1)",
+  form = { fill = I.all(I.slope, I.pt), fields = { { k = "m", label = "Slope m", kind = "num", full = true }, PT[1], PT[2] },
     build = function(v) return "m=" .. v.m .. " (" .. v.x1 .. "," .. v.y1 .. ")" end },
   formula = { F_PS, F_SI },
   teach = { spot = "You know the slope and one point, and need the line's equation.",
@@ -241,8 +241,8 @@ C.add {
 }
 
 C.add {
-  id = "slopeEq", group = G, name = "Slope of a line (equation)", example = "slope 3x+6y=-30",
-  form = { fields = { EQ }, build = function(v) return "slope " .. v.eq end },
+  id = "slopeEq", verbs = { "Find" }, group = G, name = "Slope of a line (equation)", example = "slope 3x+6y=-30",
+  form = { fill = I.one("eq"), fields = { EQ }, build = function(v) return "slope " .. v.eq end },
   formula = { F_SI },
   teach = { spot = "You have a line's equation and need its slope.", plan = { "Solve the equation for y.", "The number in front of x is the slope." } },
   detect = function(ctx)
@@ -262,9 +262,9 @@ C.add {
 
 local function parPerpSlope(perp)
   return {
-    id = perp and "perpSlope" or "parSlope", group = G,
+    id = perp and "perpSlope" or "parSlope", group = G, verbs = { "Find" },
     name = perp and "Perpendicular slope" or "Parallel slope", example = (perp and "perp" or "par") .. " 2x+12y=-192",
-    form = { fields = { EQ }, build = function(v) return (perp and "perpendicular " or "parallel ") .. v.eq end },
+    form = { fill = I.one("eq"), fields = { EQ }, build = function(v) return (perp and "perpendicular " or "parallel ") .. v.eq end },
     formula = { "Parallel: same slope", "Perpendicular: m2 = -1/m1" },
     teach = { spot = "You need the slope of a line " .. (perp and "perpendicular" or "parallel") .. " to a given line.",
       plan = { "Solve the given line for y to find its slope.", perp and "Flip the slope and change its sign." or "A parallel line has the same slope." } },
@@ -300,8 +300,8 @@ C.add(parPerpSlope(true))
 local function parPerpLine(perp)
   local word = perp and "Perpendicular" or "Parallel"
   return {
-    id = perp and "perpLine" or "parLine", group = G, name = word .. " line through a point", example = (perp and "perp" or "par") .. " 2x+y=6 (4,-4)",
-    form = { fields = { EQ, PT[1], PT[2] }, build = function(v) return (perp and "perpendicular " or "parallel ") .. v.eq .. " (" .. v.x1 .. "," .. v.y1 .. ")" end },
+    id = perp and "perpLine" or "parLine", group = G, verbs = { "Write", "Graph" }, name = word .. " line through a point", example = (perp and "perp" or "par") .. " 2x+y=6 (4,-4)",
+    form = { fill = I.all(I.one("eq"), I.pt), fields = { EQ, PT[1], PT[2] }, build = function(v) return (perp and "perpendicular " or "parallel ") .. v.eq .. " (" .. v.x1 .. "," .. v.y1 .. ")" end },
     formula = { "Parallel: same slope", "Perpendicular: m2 = -1/m1", F_PS, F_SI },
     teach = { spot = "You need a line through a point that is " .. word:lower() .. " to another line.",
       plan = { "Find the slope of the given line (solve for y).", perp and "Take the negative reciprocal for the new slope." or "Use the same slope.", "Put the slope and point into point-slope form.", "Solve for y." } },
@@ -348,8 +348,8 @@ C.add(parPerpLine(false))
 C.add(parPerpLine(true))
 
 C.add {
-  id = "siForm", group = G, name = "Slope-intercept form (y = mx + b)", example = "si 3x+6y=-30",
-  form = { fields = { EQ }, build = function(v) return "slope-intercept " .. v.eq end },
+  id = "siForm", verbs = { "Write", "Graph" }, group = G, name = "Slope-intercept form (y = mx + b)", example = "si 3x+6y=-30",
+  form = { fill = I.one("eq"), fields = { EQ }, build = function(v) return "slope-intercept " .. v.eq end },
   formula = { F_SI },
   teach = { spot = "You have a line in another form and need y = mx + b.", plan = { "Move the x term to the right side.", "Divide everything by the number in front of y." } },
   detect = function(ctx)
@@ -371,8 +371,8 @@ C.add {
 }
 
 C.add {
-  id = "stdForm", group = G, name = "Standard form (Ax + By = C)", example = "std y=2/3x+1",
-  form = { fields = { EQ }, build = function(v) return "standard " .. v.eq end },
+  id = "stdForm", verbs = { "Write" }, group = G, name = "Standard form (Ax + By = C)", example = "std y=2/3x+1",
+  form = { fill = I.one("eq"), fields = { EQ }, build = function(v) return "standard " .. v.eq end },
   formula = { F_STD },
   teach = { spot = "You need the line written as Ax + By = C.", plan = { "Get x and y on the same side.", "Multiply to clear fractions.", "Make the x number positive." } },
   detect = function(ctx)
@@ -391,8 +391,8 @@ C.add {
 }
 
 C.add {
-  id = "intercepts", group = G, name = "x- and y-intercepts", example = "intercepts 2x+3y=6",
-  form = { fields = { EQ }, build = function(v) return "intercepts " .. v.eq end },
+  id = "intercepts", verbs = { "Find", "Graph" }, group = G, name = "x- and y-intercepts", example = "intercepts 2x+3y=6",
+  form = { fill = I.one("eq"), fields = { EQ }, build = function(v) return "intercepts " .. v.eq end },
   formula = { "x-intercept: put y = 0", "y-intercept: put x = 0" },
   teach = { spot = "You need where the line crosses the x-axis and the y-axis.", plan = { "Put y = 0 and solve for x.", "Put x = 0 and solve for y." } },
   detect = function(ctx)

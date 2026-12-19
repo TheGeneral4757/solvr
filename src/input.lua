@@ -317,4 +317,115 @@ function M.eqVars(e)
   return l
 end
 
+---------------------------------------------------------------- form filling
+-- A solver's form.fill(ctx) turns a read problem into its field values (the inverse of form.build).
+-- These helpers build the common ones. Values are strings (num/expr fields) or option numbers.
+local function clean(t)
+  t = t:gsub(LE, "<="):gsub(GE, ">="):gsub(NE, "!="):gsub(SQRT, "sqrt")
+  return (t:gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
+-- Text of each piece, in the order eqs, aeqs, ineqs, exprs, aexprs.
+function M.pieces(ctx)
+  local l = {}
+  for _, k in ipairs({ "eqs", "aeqs", "ineqs", "exprs", "aexprs" }) do
+    for _, e in ipairs(ctx[k]) do l[#l + 1] = clean(e.text) end
+  end
+  return l
+end
+
+function M.one(k) return function(ctx) local t = M.pieces(ctx)[1]; return t and { [k] = t } end end
+function M.list(keys)
+  return function(ctx)
+    local t, o = M.pieces(ctx), nil
+    for i, k in ipairs(keys) do if t[i] then o = o or {}; o[k] = t[i] end end
+    return o
+  end
+end
+-- Merge several fillers.
+function M.all(...)
+  local fs = { ... }
+  return function(ctx)
+    local o
+    for _, f in ipairs(fs) do
+      for k, v in pairs(f(ctx) or {}) do o = o or {}; o[k] = v end
+    end
+    return o
+  end
+end
+-- "y = <text>": the text after the =.
+function M.rhs(k)
+  return function(ctx)
+    local t = M.pieces(ctx)[1]
+    local r = t and t:match("=(.*)$")
+    return r and { [k] = r:gsub("^%s+", "") }
+  end
+end
+function M.pts(ctx)
+  local p = ctx.points
+  if #p < 2 then return nil end
+  return { x1 = tostring(p[1].x), y1 = tostring(p[1].y), x2 = tostring(p[2].x), y2 = tostring(p[2].y) }
+end
+function M.pt(ctx)
+  local p = ctx.points[1]
+  return p and { x1 = tostring(p.x), y1 = tostring(p.y) }
+end
+function M.slope(ctx) return ctx.slope and { m = tostring(ctx.slope) } end
+function M.solvefor(ctx) return ctx.solvefor and { v = ctx.solvefor } end
+
+-- a, b, c of a quadratic in one letter, from an equation, "y = ...", an inequality or a bare expression.
+local SIGN = { ["<"] = 1, ["<="] = 2, [">"] = 3, [">="] = 4 }
+function M.abc(ctx)
+  local p
+  local e, q = ctx.eqs[1], ctx.ineqs[1]
+  if e then
+    local ly, ry = P.vars(e.L), P.vars(e.R)
+    if #ly == 1 and ly[1] == "y" and P.nterms(e.L) == 1 and ry[1] ~= "y" then p = e.R else p = M.side0(e) end
+  elseif q and #q.polys == 2 then p = P.sub(q.polys[1], q.polys[2])
+  elseif ctx.exprs[1] then p = ctx.exprs[1].p end
+  local vars = p and P.vars(p)
+  if not vars or #vars ~= 1 or P.degree(p, vars[1]) ~= 2 then return nil end
+  local v = vars[1]
+  local o = { a = tostring(P.coef(p, { [v] = 2 })), b = tostring(P.coef(p, { [v] = 1 })), c = tostring(P.coef(p, {})) }
+  if q then o.s = SIGN[q.ops[1]] end
+  return o
+end
+
+-- Top and bottom of a fraction typed as one expression.
+function M.over(k1, k2)
+  return function(ctx)
+    local e = ctx.exprs[1] or ctx.aexprs[1]
+    local a = e and e.ast
+    local function bare(x) while x[1] == "paren" do x = x[2] end return x end
+    a = a and bare(a)
+    if not a or a[1] ~= "div" then return nil end
+    return { [k1] = P.astText(bare(a[2])), [k2] = P.astText(bare(a[3])) }
+  end
+end
+
+-- Function bodies: f(x)=... in order, or a bare expression.
+function M.fns(keys)
+  return function(ctx)
+    local o
+    for i, k in ipairs(keys) do
+      local n = ctx.fnames and ctx.fnames[i]
+      local t = n and ctx.funcs[n].text or (i == 1 and M.pieces(ctx)[1])
+      if t then o = o or {}; o[k] = clean(t) end
+    end
+    return o
+  end
+end
+function M.at(ctx) return ctx.evalAt and { x = tostring(ctx.evalAt[2]) } end
+function M.range(ctx) return ctx.range and { a = tostring(ctx.range[1]), b = tostring(ctx.range[2]) } end
+
+-- Forms with a "type it all here" line: fillable and more than one box.
+function M.smart(s) return s.form and s.form.fill and #s.form.fields > 1 end
+
+-- Field values for solver s from a read problem, or nil when nothing fits.
+function M.fill(s, ctx)
+  if not (s.form and s.form.fill) then return nil end
+  local ok, v = pcall(s.form.fill, ctx)
+  if ok and type(v) == "table" and next(v) then return v end
+end
+
 return M

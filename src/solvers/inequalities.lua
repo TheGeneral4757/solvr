@@ -172,8 +172,8 @@ end
 local LIN = { { k = "eq", label = "Inequality", kind = "expr", hint = "like -3x+4>=10" } }
 
 C.add {
-  id = "ineq", group = G, name = "Solve a linear inequality", example = "-3x+4>=10",
-  form = { fields = LIN, build = function(v) return v.eq end },
+  id = "ineq", verbs = { "Solve", "Graph" }, group = G, name = "Solve a linear inequality", example = "-3x+4>=10",
+  form = { fill = I.one("eq"), fields = LIN, build = function(v) return v.eq end },
   formula = { "Solve it like an equation", "Multiply or divide by a negative: flip the sign", "< > : open circle.  <= >= : closed circle" },
   teach = { spot = "One letter, no powers, and <, >, <= or >= instead of =.",
     plan = { "Solve it like an equation: get the letter alone.", "If you multiply or divide by a negative, flip the sign.", "Graph: open circle for < >, closed for <= >=, shade the side that works." },
@@ -192,8 +192,8 @@ C.add {
 }
 
 C.add {
-  id = "compound", group = G, name = "Compound inequality (and / or)", example = "-3<2x+1<=7",
-  form = { fields = { { k = "eq", label = "Inequality", kind = "expr", hint = "like -3<2x+1<=7 or x+1<2 or 3x>9" } }, build = function(v) return v.eq end },
+  id = "compound", verbs = { "Solve", "Graph" }, group = G, name = "Compound inequality (and / or)", example = "-3<2x+1<=7",
+  form = { fill = I.one("eq"), fields = { { k = "eq", label = "Inequality", kind = "expr", hint = "like -3<2x+1<=7 or x+1<2 or 3x>9" } }, build = function(v) return v.eq end },
   formula = { "and: both must be true (overlap)", "or: either one can be true (both parts)", "a < x < b means x > a and x < b" },
   teach = { spot = "Two inequalities joined by and / or, or a 3-part one like -3 < 2x + 1 < 7.",
     plan = { "Solve each part (for 3 parts, do the same thing to all three).", "and: keep where they overlap. or: keep both.", "Graph and write the answer." } },
@@ -229,8 +229,8 @@ C.add {
 }
 
 C.add {
-  id = "absIneq", group = G, name = "Absolute value inequality", example = "|2x-1|<5",
-  form = { fields = { { k = "eq", label = "Inequality", kind = "expr", hint = "like abs(2x-1)<5" } }, build = function(v) return v.eq end },
+  id = "absIneq", verbs = { "Solve", "Graph" }, group = G, name = "Absolute value inequality", example = "|2x-1|<5",
+  form = { fill = I.one("eq"), fields = { { k = "eq", label = "Inequality", kind = "expr", hint = "like abs(2x-1)<5" } }, build = function(v) return v.eq end },
   formula = { "|A| < c  ->  -c < A < c  (and)", "|A| > c  ->  A < -c or A > c", "Less thAND, greatOR" },
   teach = { spot = "Absolute value bars |...| with <, >, <= or >=.",
     plan = { "Get the |...| part alone.", "Less than: write -c < inside < c. Greater than: inside < -c or inside > c.", "Solve, then graph." },

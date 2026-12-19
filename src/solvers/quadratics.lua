@@ -208,8 +208,8 @@ local ABC = { { k = "a", label = "a", kind = "num" }, { k = "b", label = "b", ki
 local function abcText(v) return "(" .. v.a .. ")x^2+(" .. v.b .. ")x+(" .. v.c .. ")" end
 
 C.add {
-  id = "quadratic", group = G, name = "Solve a quadratic equation", example = "x^2-4x+1=0",
-  form = { fields = ABC, build = function(v) return abcText(v) .. "=0" end },
+  id = "quadratic", verbs = { "Solve", "Graph" }, group = G, name = "Solve a quadratic equation", example = "x^2-4x+1=0",
+  form = { fill = I.abc, fields = ABC, build = function(v) return abcText(v) .. "=0" end },
   formula = { "Standard form: ax^2 + bx + c = 0", QF, "Discriminant: b^2 - 4ac" },
   teach = { spot = "There is an x^2 (and no higher power) and an = sign.",
     plan = { "Get everything on one side so it equals 0.", "Try factoring. If it doesn't factor nicely, use the quadratic formula.", "Solve for x." },
@@ -257,8 +257,8 @@ C.add {
 }
 
 C.add {
-  id = "discriminant", group = G, name = "Discriminant (how many solutions)", example = "disc x^2+2x+5",
-  form = { fields = ABC, build = function(v) return "disc " .. abcText(v) end },
+  id = "discriminant", verbs = { "Find" }, group = G, name = "Discriminant (how many solutions)", example = "disc x^2+2x+5",
+  form = { fill = I.abc, fields = ABC, build = function(v) return "disc " .. abcText(v) end },
   formula = { "Discriminant: D = b^2 - 4ac", "D > 0: 2 real solutions", "D = 0: 1 real solution", "D < 0: no real solutions (2 complex)" },
   teach = { spot = "The question asks how many (or what kind of) solutions, or says discriminant.",
     plan = { "Find a, b and c.", "Work out b^2 - 4ac.", "Positive: 2 solutions. Zero: 1. Negative: none (real)." } },
@@ -308,8 +308,8 @@ local function vertexForm(a, h, k, v)
 end
 
 C.add {
-  id = "vertex", group = G, name = "Vertex form and vertex", example = "vtx x^2-4x+1",
-  form = { fields = ABC, build = function(v) return "vertex y=" .. abcText(v) end },
+  id = "vertex", verbs = { "Find", "Write", "Graph" }, group = G, name = "Vertex form and vertex", example = "vtx x^2-4x+1",
+  form = { fill = I.abc, fields = ABC, build = function(v) return "vertex y=" .. abcText(v) end },
   formula = { "Vertex form: y = a(x - h)^2 + k", "Vertex: (h, k)", "h = -b/(2a)", "Axis of symmetry: x = h" },
   teach = { spot = "The question asks for the vertex, vertex form, axis of symmetry, or the max/min.",
     plan = { "Find h = -b/(2a).", "Put h in to get k.", "Write y = a(x - h)^2 + k." },
@@ -359,8 +359,8 @@ C.add {
 }
 
 C.add {
-  id = "vtxToStd", group = G, name = "Vertex form to standard form", example = "y=2(x+1)^2-8",
-  form = { fields = { { k = "eq", label = "y =", kind = "expr", hint = "like 2(x+1)^2-8" } }, build = function(v) return "y=" .. v.eq end },
+  id = "vtxToStd", verbs = { "Write", "Simplify" }, group = G, name = "Vertex form to standard form", example = "y=2(x+1)^2-8",
+  form = { fill = I.rhs("eq"), fields = { { k = "eq", label = "y =", kind = "expr", hint = "like 2(x+1)^2-8" } }, build = function(v) return "y=" .. v.eq end },
   formula = { "(x + h)^2 = x^2 + 2hx + h^2", "Standard form: y = ax^2 + bx + c" },
   teach = { spot = "A parabola is given as y = a(x - h)^2 + k and you need y = ax^2 + bx + c.",
     plan = { "Square the binomial.", "Distribute a.", "Combine like terms." },
@@ -390,8 +390,8 @@ C.add {
 local FLIP = { ["<"] = ">", [">"] = "<", ["<="] = ">=", [">="] = "<=" }
 
 C.add {
-  id = "quadIneq", group = G, name = "Quadratic inequality", example = "x^2-5x+6<0",
-  form = { fields = { { k = "a", label = "a", kind = "num" }, { k = "b", label = "b", kind = "num" }, { k = "c", label = "c", kind = "num" },
+  id = "quadIneq", verbs = { "Solve", "Graph" }, group = G, name = "Quadratic inequality", example = "x^2-5x+6<0",
+  form = { fill = I.abc, fields = { { k = "a", label = "a", kind = "num" }, { k = "b", label = "b", kind = "num" }, { k = "c", label = "c", kind = "num" },
     { k = "s", label = "ax^2+bx+c", kind = "sign", options = { "<", "<=", ">", ">=" } } },
     build = function(v) return abcText(v) .. ({ "<", "<=", ">", ">=" })[v.s] .. "0" end },
   formula = { "Find where it equals 0 (the roots)", "Test a number in each piece" },
