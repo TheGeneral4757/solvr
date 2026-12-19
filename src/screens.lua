@@ -731,15 +731,15 @@ local function settings(gc)
   local y = T.BAR + 5
   for i, row in ipairs(S.SETTINGS) do
     local sel = i == S.ssel
-    if sel then T.box(gc, PAD - 2, y - 2, W - 2 * PAD + 4, 18, T.ACCENT) end
-    T.font(gc, 10, "b"); T.col(gc, T.ACCENT); gc:drawString(tostring(i), PAD + 2, y, "top")
+    if sel then T.box(gc, PAD - 2, y - 2, W - 2 * PAD + 4, 16, T.ACCENT) end
+    T.font(gc, 10, "b"); T.col(gc, T.ACCENT); gc:drawString(tostring(i % 10), PAD + 2, y, "top")
     T.font(gc, 10); T.col(gc, T.TEXT); gc:drawString(row.name, PAD + 16, y, "top")
     local val = row.opts[S.settingGet(row)]
     local s = sel and ("< " .. val .. " >") or val
     T.col(gc, sel and T.ACCENT or T.MUTED)
     gc:drawString(s, W - PAD - 4 - gc:getStringWidth(s), y, "top")
-    hitArea(PAD - 2, y - 2, W - 2 * PAD + 4, 18, { row = i })
-    y = y + 20
+    hitArea(PAD - 2, y - 2, W - 2 * PAD + 4, 16, { row = i })
+    y = y + 16
   end
   T.font(gc, 9); T.col(gc, T.MUTED)
   gc:drawString("left/right or number to change", PAD, T.H() - 12, "top")

@@ -29,7 +29,8 @@ end
 --   form? = { fields = { {k, label, kind = "num"|"expr"|"sign"|"choice", options?, hint?} }, build(v) -> text },
 --   formula? = { "rule", ... }, teach? = { spot = "...", plan = { "...", ... } } }
 -- result = { title, key?, variants = { { label, answer, steps } }, default?, hinted?, graph?, formula? }
--- step = { label, math, why?, change?, section?, key?, check? = "ok"|"bad", calc? }
+-- step = { label, math, why?, change?, section?, key?, check? = "ok"|"bad", calc?, detail? }
+-- detail = true: small arithmetic (long division rounds, multiply-add); hidden unless "Arithmetic steps: Show".
 function C.add(s)
   local g = C.groups[s.group]
   if not g then error("unknown group " .. tostring(s.group)) end

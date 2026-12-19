@@ -120,7 +120,18 @@ local function remember(id)
   SC.dirty()
 end
 
+-- Drop detail steps (small arithmetic) unless the setting shows them.
+local function hideDetail(res)
+  if S.settings.arith == 2 then return end
+  for _, v in ipairs(res.variants) do
+    local kept = {}
+    for _, st in ipairs(v.steps or {}) do if not st.detail then kept[#kept + 1] = st end end
+    if #kept > 0 then v.steps = kept end
+  end
+end
+
 local function show(res, text, id)
+  hideDetail(res)
   S.res, S.scroll, S.shown = res, 0, 0
   S.var = applyPrefs(res)
   S.solverId = id
@@ -439,6 +450,7 @@ local SETTINGS = {
   { k = "quadMethod", name = "Quadratic method", opts = { "Auto", "Factor", "Formula", "Complete square" } },
   { k = "places", name = "Decimal places", opts = { "Auto", "0", "1", "2", "3", "4", "5", "6" } },
   { k = "work", name = "Work style", opts = { "Paper", "Compact" } },
+  { k = "arith", name = "Arithmetic steps", opts = { "Hide", "Show" } },
 }
 S.SETTINGS = SETTINGS
 local function settingGet(row)
@@ -601,6 +613,7 @@ function on.charIn(ch)
     edInsert(S.cmp.ed, ch); S.cmp.msg = nil
   elseif m == "settings" then
     local n = tonumber(ch)
+    if n == 0 then n = 10 end
     if n and SETTINGS[n] then S.ssel = n; settingCycle(SETTINGS[n], 1) end
   elseif m == "help" then
     if ch == "?" then S.mode = "guide"; S.scroll = 0 end

@@ -53,12 +53,13 @@ local function longDiv(A, B, v)
     local t, prod, rem = row[1], row[2], row[3]
     local cl = fmt.poly(P.term(P.lead(cur).c, P.lead(cur).v))
     C.sec(st, "Round " .. i)
-    C.step(st, "Divide", cl .. " / " .. bl .. " = " .. fmt.poly(t), "Divide the first term left (" .. cl .. ") by the first term of the divisor (" .. bl .. ").")
+    C.step(st, "Divide", cl .. " / " .. bl .. " = " .. fmt.poly(t), "Divide the first term left (" .. cl .. ") by the first term of the divisor (" .. bl .. ").").detail = true
     local tt = fmt.poly(t)
     if tt:find("/") then tt = "(" .. tt .. ")" end
-    C.step(st, "Multiply", tt .. grp(B) .. " = " .. fmt.poly(prod), "Multiply that by the whole divisor.")
-    C.step(st, "Subtract", grp(cur) .. " - " .. grp(prod) .. " = " .. (P.isZero(rem) and "0" or fmt.poly(rem)),
-      "Subtract to get what's left. Change every sign of the bottom line, then add.").warn = true
+    C.step(st, "Multiply", tt .. grp(B) .. " = " .. fmt.poly(prod), "Multiply that by the whole divisor.").detail = true
+    local sb = C.step(st, "Subtract", grp(cur) .. " - " .. grp(prod) .. " = " .. (P.isZero(rem) and "0" or fmt.poly(rem)),
+      "Subtract to get what's left. Change every sign of the bottom line, then add.")
+    sb.warn, sb.detail = true, true
     cur = rem
   end
   -- paper layout: quotient on top, divisor | dividend, then each product (minus) and what is left
@@ -100,12 +101,12 @@ local function synth(A, B, v, c)
   C.step(st, "Divisor " .. fmt.poly(B) .. " -> c = " .. tostring(c), "c = " .. tostring(c), "For x - c, use c. (x + 3 means c = -3.)")
   C.step(st, "Coefficients", row(co), "Write the numbers in front of each power, highest first. Put 0 for any missing power.").warn = true
   local bottom = { co[1] }
-  C.step(st, "Bring down", tostring(co[1]), "Bring the first number straight down.")
+  C.step(st, "Bring down", tostring(co[1]), "Bring the first number straight down.").detail = true
   for i = 2, #co do
     local m = bottom[i - 1] * c
     bottom[i] = co[i] + m
     C.step(st, "Multiply, add", tostring(bottom[i - 1]) .. " * " .. fmt.paren(c) .. " = " .. tostring(m) .. ", " .. tostring(co[i]) .. " + " .. fmt.paren(m) .. " = " .. tostring(bottom[i]),
-      "Multiply the last bottom number by c, write it under the next number, and add.")
+      "Multiply the last bottom number by c, write it under the next number, and add.").detail = true
   end
   local rem = bottom[#bottom]
   bottom[#bottom] = nil
