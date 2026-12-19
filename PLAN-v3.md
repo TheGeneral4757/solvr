@@ -21,8 +21,8 @@ The plan is a few big releases. Link comes first because notes, docs, stats and 
 | **v2.1 Regression and paper work** | Started 2026-12-19 | Stats group (key 0) with linear regression and a grid editor, rounding everywhere, paper-style work, smart box hint, smart line in forms, verb picker in the menu |
 | **v3.0 Link** | Next | solvr-link core, CLI (JSON) and MCP server; updates that keep your data; backup on plug-in; activity log; calc-side storage, Inbox, update notice, last backup; repo goes public |
 | **v3.1 Subjects and notes** | After 3.0 | Subject bar, notes (hybrid), doc viewer .tns, study stats, more regression types, solver upgrades, focus view in paper mode, light theme and subject colors |
-| **v3.2 Science** | After 3.1 | Science number system, chemistry, biology cards |
-| **v3.3 Earth and Computer** | After 3.2 | Earth science cards and half-life; binary/hex, logic gates, subnets |
+| **v3.2 Science** | After 3.1 | Science subject: number system, sig fig tool, Chem, Bio, Physics |
+| **v3.3 Earth and Computer** | After 3.2 | Earth cards, astronomy, geologic time, ecology, half-life; base conversion, data units, Boolean algebra, networking |
 | **v3.4 GUI and packs** | After 3.3 | Tauri GUI, subject packs, slide/OCR conversion |
 | Later | | Pack editor, public pack sharing, docs website when the repo goes public |
 
@@ -132,7 +132,7 @@ Name may change. Rust workspace: one `core` library and its front ends. Every fe
 ## v3.1 Subjects and notes (calculator)
 
 ### Subject bar
-- Home screen subjects: Math, Science, Biology, Earth, Computer, Notes. Left/right switches when the box is empty or not focused. Digits open that subject's groups. The last subject is remembered.
+- Home screen subjects (decided 2026-12-19): Math, Science, Earth, Computer, Notes. Science holds Chem, Bio and Physics as groups inside it. Left/right switches when the box is empty or not focused. Digits open that subject's groups. The last subject is remembered.
 - `C.groups` becomes per subject in `src/core.lua`. Math keeps today's 10 groups. Search in the menu covers every subject.
 - A Statistics group (or Math "Data") holds regression and its new types.
 
@@ -140,6 +140,7 @@ Name may change. Rust workspace: one `core` library and its front ends. Every fe
 - Text notes are built into `Solvr.tns` by solvr-link, in folders by subject. Simple formatting solvr draws itself: headings, lists, bold. A note can open a related solver (same document, so this works).
 - Quick capture: type a one-line note on the calc. It lives in saved state, and solvr-link pulls it to the library on the next sync so you can finish it on the PC.
 - Library: a folder James picks, plain Markdown. The PC copy is the master.
+- Also (2026-12-19): folders by subject, search across all notes, a pinned/favorites list on the home screen, and formula sheets per class (your own, with links to solvers).
 
 ### Document viewer (separate .tns)
 - solvr-link turns each PDF or deck into its own small viewer .tns: pages as images sized for 318x212, compressed until they fit, plus page text where there is some. Zoom, pan, text-view toggle.
@@ -159,14 +160,67 @@ Name may change. Rust workspace: one `core` library and its front ends. Every fe
 
 ## v3.2 Science
 
-- **Number system**, shared by every science tool: units (`5 g`), conversions, sig figs, scientific notation, constants. `src/input.lua` reads units and chemical formulas (`H2O`). Smart box plus guided forms, as in math.
-- **Chemistry**: periodic table (mass, number, symbol, group, period, electron configuration and orbital diagram, electronegativity, radius, ionization energy, charges and oxidation states, melting and boiling point, state, color views by property), equation balancing, molar mass, unit conversions with sig figs. Watch the script size and memory.
-- **Biology cards**: organelles, mitosis and meiosis stages, photosynthesis and respiration. Text plus simple drawn diagrams. No quiz.
+Decided with James on 2026-12-19. Science is one subject with three groups: Chem, Bio, Physics. Every solver follows `docs/adding-a-solver.md` (example, form, formula, teach, auto-detect, steps). Reference cards are look-ups, not solvers. No quiz or flashcard mode in any subject.
+
+- **Number system**, shared by every science tool: units (`5 g`), conversions, scientific notation, constants. `src/input.lua` reads units and chemical formulas (`H2O`). Smart box plus guided forms, as in math.
+- **Sig fig calculator**: one shared tool, listed under both Math and Science. Counts sig figs, rounds to them, and applies the add/subtract and multiply/divide rules with steps.
+
+### Chem
+| Tool | Notes |
+|---|---|
+| Periodic table | mass, number, symbol, group, period, electron configuration and orbital diagram, electronegativity, radius, ionization energy, charges and oxidation states, melting and boiling point, state, color views by property |
+| Equation balancing | with steps |
+| Molar mass, unit conversions | sig figs |
+| Stoichiometry | moles, grams, limiting reagent, percent yield |
+| Gas laws and solutions | PV=nRT, combined/Boyle/Charles, molarity, dilution, pH |
+| Naming and formulas | name <-> formula, ionic and covalent |
+| Lewis structures and VSEPR shapes | drawn diagrams |
+
+Watch script size and memory (periodic table data, Lewis drawing).
+
+### Bio
+| Tool | Notes |
+|---|---|
+| Cards | organelles, mitosis and meiosis stages, photosynthesis and respiration, body systems, taxonomy. Text plus simple drawn diagrams |
+| Vocab/term cards | short definitions, searchable |
+| Punnett squares | solver: drawn grid, genotype and phenotype ratios, with steps |
+
+### Physics
+| Tool | Notes |
+|---|---|
+| Kinematics | v/a/d/t, free fall, projectile |
+| Forces and Newton | F=ma, friction, inclines |
+| Energy, work, power | KE, PE, work, conservation |
+| Circuits and electricity | Ohm's law, series and parallel, power |
+| Waves, light, optics | wave speed, Snell's law, lenses and mirrors |
+| Momentum and collisions | p=mv, impulse, elastic and inelastic |
+| Thermal and gases | heat, specific heat, phase changes |
+| Formula sheet and constants | look-up cards with units |
 
 ## v3.3 Earth and Computer
 
-- Earth: rocks and minerals, plate tectonics and Earth's layers, weather and the water cycle, radiometric dating and half-life (a solver, with steps).
-- Computer: binary/hex/decimal conversion with steps, logic gates and truth tables, subnet math.
+Same rules as v3.2: solvers have steps and forms, cards are look-ups.
+
+### Earth
+| Tool | Notes |
+|---|---|
+| Rocks and minerals | cards, plus a mineral ID helper: pick hardness, luster, streak and it narrows to a mineral |
+| Plate tectonics, Earth's layers | cards and diagrams |
+| Weather and water cycle | cards |
+| Radiometric dating and half-life | solver, with steps |
+| Astronomy | solar system, stars, orbits, moon phases |
+| Geologic time scale | eras and periods timeline, fossils |
+| Ecology and climate | biomes, food webs, climate zones |
+
+### Computer
+| Tool | Notes |
+|---|---|
+| Base conversion | binary, hex, decimal and ASCII, all ways, with division/remainder steps |
+| Data sizes and units | bit, byte, KB/MB/GB (decimal) and KiB/MiB/GiB (binary), megabit vs megabyte, with notes; two's complement, floating point |
+| Boolean algebra | simplify, truth tables, Karnaugh maps |
+| Logic gates | truth tables |
+| Networking | subnet math, plus short cards (IP, ports, protocols, OSI model) |
+| Big-O and algorithms | look-up cards: complexity, sorting |
 
 ## v3.4 GUI and packs
 
