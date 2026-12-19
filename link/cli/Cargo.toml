@@ -1,0 +1,14 @@
+[package]
+name = "solvr-link-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "solvr-link"
+path = "src/main.rs"
+
+[dependencies]
+solvr-link-core = { path = "../core" }
+anyhow.workspace = true
+serde_json.workspace = true
