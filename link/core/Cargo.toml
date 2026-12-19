@@ -10,6 +10,8 @@ name = "core_link"
 [dependencies]
 anyhow.workspace = true
 libnspire = "0.2.3"
+des = "0.8"
+flate2 = "1"
 rusb = "0.6"
 serde.workspace = true
 serde_json.workspace = true
