@@ -29,6 +29,8 @@ local clip = ""
 clipboard = { addText = function(t) clip = t end, getText = function() return clip end }
 timer = { start = function() end, stop = function() end }
 on = {}
+local marked = 0
+document = { markChanged = function() marked = marked + 1 end }
 math.evalStr = function(cmd) return "CAS(" .. cmd .. ")" end
 
 -- solver examples from the source modules (before the bundle defines its own)
@@ -258,6 +260,12 @@ about(); ab = paint(); expect(ab, "James Thiessen. GPL-3.0. No warranty."); expe
 expect(key("charIn", "1"), "Free software"); expect(paint(), "trademark of Texas Instruments"); key("arrowKey", "down"); key("escapeKey")
 expect(key("charIn", "2"), "Olivier Armand"); expect(paint(), "libnspire"); key("escapeKey"); expect(paint(), "enter: what")
 expect(ab, "Last backup: never"); expect(ab, "unknown, plug in to"); home()
+
+-- state changes flag the document so closing it asks to save
+home(); marked = 0
+for ch in ("2x+3=11"):gmatch(".") do key("charIn", ch) end
+key("enterKey")
+if marked == 0 then fails = fails + 1; print("solving did not call document.markChanged") end
 
 print(fails == 0 and "UI ok" or (fails .. " UI failures"))
 os.exit(fails == 0 and 0 or 1)

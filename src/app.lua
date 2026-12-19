@@ -10,6 +10,8 @@ local SC = req("screens")
 local S = req("state")
 
 local function redraw() platform.window:invalidate() end
+-- Flag the document as modified so closing it asks "Save changes?" (Lua can't save by itself).
+local function changed() if document and document.markChanged then document.markChanged() end end
 
 ---------------------------------------------------------------- text editing
 -- An editor is { text, cur }. Handles UTF-8, calculator symbols and auto-closing brackets.
@@ -118,6 +120,7 @@ local function remember(id)
   for k, w in pairs(S.memory) do S.memory[k] = w * 0.8 end
   S.memory[id] = (S.memory[id] or 0) + 10
   SC.dirty()
+  changed()
 end
 
 -- Drop detail steps (small arithmetic) unless the setting shows them.
@@ -166,6 +169,7 @@ local function addHistory(text)
   S.hist[#S.hist + 1] = text
   while #S.hist > 30 do table.remove(S.hist, 1) end
   S.hi = 0
+  changed()
 end
 
 -- Solve one problem text. forced = solver id or nil. Returns true when a screen changed.
@@ -277,7 +281,7 @@ local function formStore()
   if S.form.idx == 0 then return end
   local f = formField()
   if f.kind == "grid" then return gridCommit() end
-  if f.kind == "num" or f.kind == "expr" or not f.kind then S.form.vals[f.k] = S.form.ed.text end
+  if f.kind == "num" or f.kind == "expr" or not f.kind then S.form.vals[f.k] = S.form.ed.text; changed() end
 end
 local function formMove(d)
   local s = C.byId(S.form.id)
@@ -327,6 +331,7 @@ function gridCommit()
   local out = {}
   for _, row in ipairs(g.rows) do if row[1] ~= "" or row[2] ~= "" then out[#out + 1] = row[1] .. "," .. row[2] end end
   S.form.vals[formField().k] = table.concat(out, ";")
+  changed()
 end
 local function gridGo(r, c)
   gridCommit()
@@ -415,6 +420,7 @@ local function openInbox(sel)
   local it = S.inbox[S.inboxOrder()[sel] or 0]
   if not it then return end
   it.opened = true
+  changed()
   S.item = it
   push("inboxItem")
 end
@@ -495,6 +501,7 @@ local function settingCycle(row, d)
   local i = (settingGet(row) - 1 + d) % n + 1
   if row.bool then S.settings[row.k] = i == 2 else S.settings[row.k] = i end
   if row.k == "size" then MD.clearCache() end
+  changed()
 end
 S.settingGet = settingGet
 
@@ -538,7 +545,7 @@ local function buildMenu()
     { "Settings", function() push("settings"); S.ssel = 1; redraw() end },
     { "Help", function() push("guide"); redraw() end },
     { "About", function() push("about"); redraw() end },
-    { "Clear history", function() S.hist, S.recent, S.memory = {}, {}, {}; SC.dirty(); redraw() end },
+    { "Clear history", function() S.hist, S.recent, S.memory = {}, {}, {}; SC.dirty(); changed(); redraw() end },
   })
   -- shortcut: the native menu's real size limit is unknown; if it refuses, keep only the Solvr menu
   if not pcall(toolpalette.register, menu) then toolpalette.register({ menu[1] }) end
