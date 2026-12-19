@@ -174,10 +174,20 @@ local function home(gc)
     hitArea(gx, gy, cw, 14, { group = i })
   end
   y = y + 5 * 15 + 3
+  local notes = {}
+  local nNew = S.inboxNew()
+  if nNew > 0 then notes[#notes + 1] = { nNew .. " new in Inbox (menu: Solvr)", T.ACCENT, "inbox" } end
+  if S.link.update then notes[#notes + 1] = { "Update ready, plug in to install", T.ACCENT } end
+  T.font(gc, 9)
+  for i, n in ipairs(notes) do
+    local ny = H - 13 - (#notes - i) * 11
+    T.col(gc, n[2]); gc:drawString(n[1], PAD, ny, "top")
+    if n[3] then hitArea(PAD, ny, gc:getStringWidth(n[1]), 11, { notice = n[3] }) end
+  end
   if #S.recent > 0 then
     T.font(gc, 9); T.col(gc, T.MUTED)
     gc:drawString("Recent", PAD, y, "top")
-    local rows = math.max(0, math.floor((H - 14 - y) / 13))
+    local rows = math.max(0, math.floor((H - 14 - #notes * 11 - y) / 13))
     for i = 1, math.min(#S.recent, rows) do
       local s = C.byId(S.recent[i])
       if s then
@@ -745,6 +755,11 @@ local function settings(gc)
   gc:drawString("left/right or number to change", PAD, T.H() - 12, "top")
 end
 
+local function kb(n)
+  if n >= 1048576 then return string.format("%.1f MB", n / 1048576) end
+  return string.format("%.1f KB", n / 1024)
+end
+
 local function about(gc)
   local W, PAD = T.W(), T.PAD
   T.titleBar(gc, { "Solvr", "About" }, T.ACCENT, "esc back")
@@ -764,6 +779,8 @@ local function about(gc)
     { "github.com/TheGeneral4757/solvr", T.ACCENT },
     { "Built " .. B.date .. ", commit " .. B.commit, T.MUTED },
     { #C.solvers .. " solvers, " .. B.tests .. " tests passed", T.MUTED },
+    { "Last backup: " .. (S.link.lastBackup or "never"), T.TEXT },
+    { "Saved data: " .. kb(S.saveSize()) .. ", room left: " .. (S.link.free and kb(S.link.free) or "unknown, plug in to sync"), T.TEXT },
   }
   for _, l in ipairs(lines) do y = T.para(gc, l[1], PAD, y, W - 2 * PAD, l[2], 10) + 2 end
   T.font(gc, 9); T.col(gc, T.MUTED)
@@ -792,6 +809,31 @@ local function scrollText(gc, crumbs, items, footer)
   S.scrollMax = math.max(0, y - y0 - (bottom - top) + 6)
   T.scrollbar(gc, top, bottom - top, y - y0 + 6, S.scroll)
   if footer then T.font(gc, 9); T.col(gc, T.MUTED); gc:drawString(footer, PAD, H - 12, "top") end
+end
+
+local function inbox(gc)
+  T.titleBar(gc, { "Solvr", "Inbox" }, T.ACCENT, "esc back")
+  local names = {}
+  for i, ix in ipairs(S.inboxOrder()) do
+    local it = S.inbox[ix]
+    local n = (it.opened and "  " or "* ") .. it.title
+    T.font(gc, 10)
+    while #n > 4 and gc:getStringWidth(n) > T.W() - 2 * T.PAD - 24 do n = n:gsub("[\128-\191]*[^\128-\191]$", "") end
+    names[i] = n
+  end
+  listRows(gc, names, S.isel, T.ACCENT, T.BAR + 6, true)
+  if #names > 0 then
+    T.font(gc, 9); T.col(gc, T.MUTED)
+    gc:drawString("* = new   number or enter to read", T.PAD, T.H() - 12, "top")
+  end
+end
+
+local function inboxItem(gc)
+  local it = S.item
+  local items = { { head = it.title }, { text = it.kind .. (it.by ~= "" and (" from " .. it.by) or "") .. (it.date ~= "" and (", " .. it.date) or ""), color = T.MUTED } }
+  if it.kind == "doc" and it.body == "" then items[#items + 1] = { text = "This item is a document with no text." }
+  else items[#items + 1] = { text = it.body } end
+  scrollText(gc, { "Inbox", "Read" }, items)
 end
 
 local function news(gc)
@@ -851,7 +893,7 @@ end
 local SCREENS = {
   splash = splash, home = home, group = group, form = form, pick = pick, result = result, steps = steps,
   graph = graph, formula = formula, teach = teach, compare = compare, settings = settings, about = about,
-  news = news, help = help, guide = guide,
+  news = news, inbox = inbox, inboxItem = inboxItem, help = help, guide = guide,
 }
 
 function SC.paint(gc)

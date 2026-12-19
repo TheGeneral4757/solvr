@@ -395,7 +395,31 @@ local function formSolve()
 end
 S.formSolve = formSolve
 
-local OVERLAY = { help = 1, guide = 1, formula = 1, graph = 1, teach = 1, compare = 1, settings = 1, about = 1, news = 1 }
+-- Inbox: S.inbox is in arrival order; the screen shows newest first through this order list.
+function S.inboxOrder()
+  local o = {}
+  for i = 1, #S.inbox do o[i] = i end
+  table.sort(o, function(a, b)
+    local da, db = S.inbox[a].date, S.inbox[b].date
+    if da ~= db then return da > db end
+    return a > b
+  end)
+  return o
+end
+function S.inboxNew()
+  local n = 0
+  for _, it in ipairs(S.inbox) do if not it.opened then n = n + 1 end end
+  return n
+end
+local function openInbox(sel)
+  local it = S.inbox[S.inboxOrder()[sel] or 0]
+  if not it then return end
+  it.opened = true
+  S.item = it
+  push("inboxItem")
+end
+
+local OVERLAY = { help = 1, guide = 1, formula = 1, graph = 1, teach = 1, compare = 1, settings = 1, about = 1, news = 1, inbox = 1, inboxItem = 1 }
 local function back()
   local m = S.mode
   if OVERLAY[m] then pop()
@@ -510,6 +534,7 @@ local function buildMenu()
   table.insert(menu, 1, { "Solvr",
     { "By task", function() S.stack = {}; S.group, S.gsel = tasks, 1; go("group"); redraw() end },
     { "Home", function() S.stack = {}; go("home"); redraw() end },
+    { "Inbox", function() push("inbox"); S.isel = 1; redraw() end },
     { "Settings", function() push("settings"); S.ssel = 1; redraw() end },
     { "Help", function() push("guide"); redraw() end },
     { "About", function() push("about"); redraw() end },
@@ -623,6 +648,9 @@ function on.charIn(ch)
     if ch == "5" then pop() end
   elseif m == "compare" then
     edInsert(S.cmp.ed, ch); S.cmp.msg = nil
+  elseif m == "inbox" then
+    local n = tonumber(ch)
+    if n and n >= 1 and S.inbox[n] then openInbox(n) end
   elseif m == "settings" then
     local n = tonumber(ch)
     if n == 0 then n = 10 end
@@ -671,6 +699,7 @@ function on.enterKey()
     end
   elseif m == "settings" then settingCycle(SETTINGS[S.ssel], 1)
   elseif m == "about" then push("news")
+  elseif m == "inbox" then openInbox(S.isel)
   elseif m == "help" then S.mode = "guide"; S.scroll = 0
   end
   redraw()
@@ -801,6 +830,9 @@ function on.arrowKey(k)
   elseif m == "compare" then
     if k == "left" then S.cmp.ed.cur = prevPos(S.cmp.ed.text, S.cmp.ed.cur)
     elseif k == "right" then S.cmp.ed.cur = nextPos(S.cmp.ed.text, S.cmp.ed.cur) end
+  elseif m == "inbox" then
+    local n = #S.inbox
+    if k == "up" then S.isel = math.max(1, S.isel - 1) elseif k == "down" then S.isel = math.max(1, math.min(n, S.isel + 1)) end
   elseif m == "settings" then
     if k == "up" then S.ssel = math.max(1, S.ssel - 1)
     elseif k == "down" then S.ssel = math.min(#SETTINGS, S.ssel + 1)
@@ -841,13 +873,15 @@ function on.mouseDown(x, y)
       formStore()
       formMove(hit.field - S.form.idx)
     elseif m == "pick" and hit.row then S.sel = hit.row; on.enterKey(); return
+    elseif m == "inbox" and hit.row then S.isel = hit.row; on.enterKey(); return
+    elseif m == "home" and hit.notice == "inbox" then push("inbox"); S.isel = 1
     elseif m == "settings" and hit.row then S.ssel = hit.row; settingCycle(SETTINGS[hit.row], 1)
     elseif (m == "result") and hit.variant then
       on.arrowKey(hit.variant); return
     elseif hit.key then on.charIn(hit.key); return
     end
   elseif m == "result" then on.enterKey(); return
-  elseif m == "steps" or m == "help" or m == "guide" or m == "teach" or m == "news" then
+  elseif m == "steps" or m == "help" or m == "guide" or m == "teach" or m == "news" or m == "inboxItem" then
     local H = platform.window:height()
     if y < H / 3 then scroll(-40) elseif y > H * 2 / 3 then scroll(40)
     elseif m == "steps" then on.enterKey(); return
@@ -877,11 +911,50 @@ function on.save()
     for k, v in pairs(vals) do if type(v) == "string" or type(v) == "number" then o[k] = v end end
     forms[id] = o
   end
-  return { v = 2, hist = S.hist, text = S.box.text, settings = S.settings, recent = S.recent, memory = S.memory, forms = forms, lastAnswer = S.lastAnswer, places = S.places }
+  return { v = 3, inbox = S.inbox, link = S.link, hist = S.hist, text = S.box.text, settings = S.settings, recent = S.recent, memory = S.memory, forms = forms, lastAnswer = S.lastAnswer, places = S.places }
+end
+
+-- Saved-data size estimate in bytes (strings, 8 per number, 1 per boolean, 4 per table entry).
+local function sizeOf(v)
+  local ty = type(v)
+  if ty == "string" then return #v + 2 end
+  if ty == "number" then return 8 end
+  if ty ~= "table" then return 1 end
+  local n = 4
+  for k, x in pairs(v) do n = n + sizeOf(k) + sizeOf(x) + 4 end
+  return n
+end
+function S.saveSize() return sizeOf(on.save()) end
+
+local INBOX_MAX, BODY_MAX, BODY_TOTAL = 50, 4000, 60000
+local KINDS = { note = 1, doc = 1, problem = 1 }
+local function str(v, max) if type(v) == "string" then return v:sub(1, max) end end
+local function cleanInbox(list)
+  local out, total = {}, 0
+  for _, it in ipairs(list) do
+    if #out >= INBOX_MAX then break end
+    if type(it) == "table" and type(it.id) == "string" and KINDS[it.kind] and type(it.title) == "string" then
+      local body = str(it.body, BODY_MAX) or ""
+      if total + #body <= BODY_TOTAL then
+        total = total + #body
+        out[#out + 1] = { id = it.id:sub(1, 64), kind = it.kind, title = it.title:sub(1, 80), body = body,
+          date = str(it.date, 20) or "", by = str(it.by, 20) or "", opened = it.opened == true }
+      end
+    end
+  end
+  return out
+end
+local function cleanLink(l)
+  local o = {}
+  for _, k in ipairs({ "lastBackup", "update", "synced" }) do o[k] = str(l[k], 20) end
+  for _, k in ipairs({ "free", "total" }) do if type(l[k]) == "number" and l[k] >= 0 and l[k] < 2 ^ 40 then o[k] = l[k] end end
+  return o
 end
 
 function on.restore(t)
   if type(t) ~= "table" then return end
+  if type(t.inbox) == "table" then S.inbox = cleanInbox(t.inbox); S.isel = 1 end
+  if type(t.link) == "table" then S.link = cleanLink(t.link) end
   if type(t.hist) == "table" then
     S.hist = {}
     for _, h in ipairs(t.hist) do if type(h) == "string" and #S.hist < 30 then S.hist[#S.hist + 1] = h end end
