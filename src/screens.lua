@@ -218,7 +218,7 @@ local function listRows(gc, items, sel, accent, y0, numbered)
 end
 
 local function group(gc)
-  local g = C.groups[S.group]
+  local g = S.curGroup()
   T.titleBar(gc, { "Solvr", g.name }, g.color, "esc back")
   local names = {}
   for i, s in ipairs(g.list) do names[i] = s.name end

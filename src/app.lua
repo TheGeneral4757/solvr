@@ -238,15 +238,23 @@ local function pop()
   if t then S.mode, S.scroll = t.mode, t.scroll else go("home") end
 end
 
+-- S.group: index into C.groups, or a verb list from the "By task" menu.
+function S.curGroup() return type(S.group) == "table" and S.group or C.groups[S.group] end
+
 local function openGroup(i)
   S.group, S.gsel = i, 1
   go("group")
+end
+local openSolver
+-- A list row is a solver, or a verb's list inside "By task".
+local function openItem(it)
+  if it.list then S.group, S.gsel = it, 1; go("group") else openSolver(it) end
 end
 
 local gridEnter, gridCommit -- grid form (two-column table), defined after formMove
 
 -- vals (optional): field values to open the form with, instead of what was typed last time.
-local function openSolver(s, vals)
+function openSolver(s, vals)
   S.err = nil
   if s.form then
     vals = vals or S.forms[s.id] or {}
@@ -482,13 +490,15 @@ local function menuItem(s)
 end
 local function buildMenu()
   local menu = {}
-  -- what a worksheet says first (Factor, Find the vertex, ...), then the topic groups
+  -- "By task" (what the worksheet says: Factor, Find, ...) is an in-app list picked with digits,
+  -- not native submenus: the calculator's toolpalette rejects big menus ("bad argument").
+  local tasks = { name = "By task", color = { 230, 230, 230 }, list = {} }
   for _, verb in ipairs(VERBS) do
-    local entry = { verb }
+    local g = { name = verb, color = tasks.color, list = {} }
     for _, s in ipairs(C.solvers) do
-      for _, v in ipairs(s.verbs or {}) do if v == verb then entry[#entry + 1] = menuItem(s) end end
+      for _, v in ipairs(s.verbs or {}) do if v == verb then g.list[#g.list + 1] = s end end
     end
-    if #entry > 1 then menu[#menu + 1] = entry end
+    if #g.list > 0 then tasks.list[#tasks.list + 1] = g end
   end
   for _, g in ipairs(C.groups) do
     if #g.list > 0 then
@@ -497,14 +507,16 @@ local function buildMenu()
       menu[#menu + 1] = entry
     end
   end
-  menu[#menu + 1] = { "Solvr",
+  table.insert(menu, 1, { "Solvr",
+    { "By task", function() S.stack = {}; S.group, S.gsel = tasks, 1; go("group"); redraw() end },
     { "Home", function() S.stack = {}; go("home"); redraw() end },
     { "Settings", function() push("settings"); S.ssel = 1; redraw() end },
     { "Help", function() push("guide"); redraw() end },
     { "About", function() push("about"); redraw() end },
     { "Clear history", function() S.hist, S.recent, S.memory = {}, {}, {}; SC.dirty(); redraw() end },
-  }
-  toolpalette.register(menu)
+  })
+  -- shortcut: the native menu's real size limit is unknown; if it refuses, keep only the Solvr menu
+  if not pcall(toolpalette.register, menu) then toolpalette.register({ menu[1] }) end
   if toolpalette.enableCopy then toolpalette.enableCopy(true) end
   if toolpalette.enablePaste then toolpalette.enablePaste(true) end
 end
@@ -572,11 +584,11 @@ function on.charIn(ch)
       else edInsert(S.box, ch); S.err = nil; S.hi = 0 end
     end
   elseif m == "group" then
-    local g = C.groups[S.group]
+    local g = S.curGroup()
     local n = tonumber(ch)
     if n then
       if n == 0 then n = 10 end
-      if g.list[n] then openSolver(g.list[n]) end
+      if g.list[n] then openItem(g.list[n]) end
     elseif ch == "?" then push("help")
     end
   elseif m == "form" then
@@ -637,8 +649,8 @@ function on.enterKey()
       end
     else solveBox() end
   elseif m == "group" then
-    local g = C.groups[S.group]
-    if g.list[S.gsel] then openSolver(g.list[S.gsel]) end
+    local g = S.curGroup()
+    if g.list[S.gsel] then openItem(g.list[S.gsel]) end
   elseif m == "form" then
     if S.form.idx == 0 then formFill()
     elseif not formMove(1) then formSolve() end
@@ -759,7 +771,7 @@ function on.arrowKey(k)
       elseif k == "up" then S.rsel = math.max(0, (S.rsel or 0) - 1) end
     end
   elseif m == "group" then
-    local n = #C.groups[S.group].list
+    local n = #S.curGroup().list
     if k == "up" then S.gsel = math.max(1, S.gsel - 1) elseif k == "down" then S.gsel = math.max(1, math.min(n, S.gsel + 1)) end
   elseif m == "form" then
     local f = formField()

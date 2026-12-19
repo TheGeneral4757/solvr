@@ -207,7 +207,13 @@ home(); key("charIn", "5"); key("charIn", "1"); key("arrowKey", "up")
 expect(paint(), "type it all here")
 typeText("x^2+6x+9"); key("enterKey"); key("enterKey"); expect(paint(), "Quadratic equation")
 home()
-expect(menu[1][1], "Solve"); expect(menu[3][1], "Factor")
+-- native menu limits: v2.1's 19-menu palette gave "bad argument" in toolpalette.register on the calculator.
+-- v2.0 worked with 12 menus of up to 11 items; stay within that.
+if #menu > 12 then fails = fails + 1; print("MENU too many top-level entries: " .. #menu) end
+for _, g in ipairs(menu) do if #g - 1 > 11 then fails = fails + 1; print("MENU " .. g[1] .. " has " .. (#g - 1) .. " items") end end
+-- By task opens a digit-picked list of that verb's solvers
+for _, g in ipairs(menu) do if g[1] == "Solvr" then g[2][2]() end end
+expect(paint(), "Factor"); key("charIn", "3"); expect(paint(), "Factor"); key("charIn", "1"); paint(); home()
 
 print(fails == 0 and "UI ok" or (fails .. " UI failures"))
 os.exit(fails == 0 and 0 or 1)
