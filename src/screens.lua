@@ -462,7 +462,7 @@ local function gridStep(gc, g, x, y, avail, f, acc)
       local t = sup(cell)
       cx = cx + widths[c] + 10
       gc:drawString(t, cx - 10 - gc:getStringWidth(t), y, "top")
-      if (g.bar == c or (g.bracket and c == 1 and ri >= 2)) then T.col(gc, T.dim(acc, 0.7)); gc:fillRect(cx - 4, y - 1, 1, rh) end
+      if (g.bar == c or (g.bracket and c == 1 and ri == 2)) then T.col(gc, T.dim(acc, 0.7)); gc:fillRect(cx - 4, y - 1, 1, rh) end
     end
     y = y + rh
     if g.rules and g.rules[ri - off] then
