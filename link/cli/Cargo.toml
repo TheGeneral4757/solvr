@@ -3,6 +3,11 @@ name = "solvr-link-cli"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+build = "build.rs"
+
+[lib]
+name = "solvr_cli"
+path = "src/lib.rs"
 
 [[bin]]
 name = "solvr-link"
@@ -12,3 +17,10 @@ path = "src/main.rs"
 solvr-link-core = { path = "../core" }
 anyhow.workspace = true
 serde_json.workspace = true
+serde.workspace = true
+clap = { version = "4", features = ["derive", "env"] }
+dirs = "7"
+
+[dev-dependencies]
+solvr-link-core = { path = "../core", features = ["mock"] }
+tempfile = "3"

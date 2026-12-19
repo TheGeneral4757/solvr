@@ -4,6 +4,10 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[lib]
+name = "solvr_mcp"
+path = "src/lib.rs"
+
 [[bin]]
 name = "solvr-link-mcp"
 path = "src/main.rs"
@@ -12,3 +16,12 @@ path = "src/main.rs"
 solvr-link-core = { path = "../core" }
 anyhow.workspace = true
 serde_json.workspace = true
+rmcp = { version = "3.16", features = ["server", "macros", "transport-io"] }
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "macros", "io-std"] }
+schemars = "1.2.3"
+serde.workspace = true
+solvr-link-cli = { path = "../cli" }
+
+[dev-dependencies]
+solvr-link-core = { path = "../core", features = ["mock"] }
+tempfile = "3"
