@@ -229,7 +229,7 @@ for i = 1, 300 do
       local want = kind == "parallel" and m or (-1 / m)
       local got = rhsAt(ans(r), { x = 1 }) - rhsAt(ans(r), { x = 0 })
       ok(math.abs(got - want) < 1e-9 and math.abs(rhsAt(ans(r), { x = px }) - py) < 1e-9, t .. " -> " .. ans(r))
-      stepsHold(r, { x = px, y = py }, t, "Point-slope")
+      stepsHold(r, { x = px, y = py }, t, "Substitute (point-slope)")
     end
   end
 
@@ -538,6 +538,26 @@ local dtext = ""
 for _, v in ipairs(rr.variants) do for _, st in ipairs(v.steps) do dtext = dtext .. st[2] .. "\n" end end
 ok(dtext:find("3%.7") and not dtext:find("3%.73"), "quadratic decimals at 1 place")
 F.places = nil
+
+-- paper tables: synthetic and long division, strikes for cancelled factors
+local function gridOf(r, vi)
+  for _, st in ipairs(r.variants[vi].steps) do if st.grid then return st.grid end end
+end
+local function rowText(g, i) return table.concat(g.rows[i], "|") end
+do
+  local r = run("div (x^3-2x+5)/(x-1)", "polydiv")
+  local g = gridOf(r, 2)
+  ok(g and g.bar == 1 and g.rules[2], "synthetic table has bar and rule")
+  ok(g and rowText(g, 1) == "1|1|0|-2|5" and rowText(g, 3) == "|1|1|-1|4" and rowText(g, 2) == "||1|1|-1", "synthetic table numbers")
+  g = gridOf(r, 1)
+  ok(g and g.bracket and rowText(g, 1) == "||x^2|+x|-1" and rowText(g, 2) == "(x - 1)|x^3||-2x|+5", "long division top rows")
+  ok(g and rowText(g, 3) == "-|x^3|-x^2||" and rowText(g, 4) == "||x^2|-2x|+5" and rowText(g, #g.rows) == "||||4", "long division subtract rows")
+  ok(g and g.rules[3] and g.rules[5] and #g.rows == 8, "long division rules under subtracted rows")
+  r = run("simplify (x^2-4)/(x^2-5x+6)")
+  local hit
+  for _, st in ipairs(r.variants[1].steps) do if st.strike then hit = st.strike[1] end end
+  ok(hit == "(x - 2)", "rational simplify strikes the cancelled factor")
+end
 
 print(string.format("%d passed, %d failed", pass, fail))
 os.exit(fail == 0 and 0 or 1)

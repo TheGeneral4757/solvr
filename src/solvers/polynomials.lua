@@ -29,6 +29,21 @@ local function quotientText(q, r, B)
   return fmt.poly(q) .. (lead and " - " or " + ") .. (lead and rt:sub(2) or rt) .. "/" .. grp(B)
 end
 
+-- Cells of polynomial p, one per power from degree n down to 0 ("" for a missing power); every cell after the first carries its sign.
+local function cells(p, v, n)
+  local o, seen = {}, false
+  for k = n, 0, -1 do
+    local c = P.coef(p, k > 0 and { [v] = k } or {})
+    if tostring(c) == "0" then o[#o + 1] = "" else
+      local t = fmt.poly(P.term(c, k > 0 and { [v] = k } or {}))
+      if seen and t:sub(1, 1) ~= "-" then t = "+" .. t end
+      seen = true
+      o[#o + 1] = t
+    end
+  end
+  return o
+end
+
 local function longDiv(A, B, v)
   local st = C.steps()
   local q, r, rows = P.divmod(A, B, v)
@@ -46,6 +61,24 @@ local function longDiv(A, B, v)
       "Subtract to get what's left. Change every sign of the bottom line, then add.").warn = true
     cur = rem
   end
+  -- paper layout: quotient on top, divisor | dividend, then each product (minus) and what is left
+  local n = P.degree(A, v)
+  local g = { rows = { { "" }, { grp(B) } }, rules = {}, bracket = true }
+  for _ = 1, P.degree(B, v) do g.rows[1][#g.rows[1] + 1] = "" end -- quotient term sits over the dividend term of the same power
+  for _, c in ipairs(cells(q, v, n - P.degree(B, v))) do g.rows[1][#g.rows[1] + 1] = c end
+  for _, c in ipairs(cells(A, v, n)) do g.rows[2][#g.rows[2] + 1] = c end
+  for _, row in ipairs(rows) do
+    local pr, rm = { "-" }, { "" }
+    for _, c in ipairs(cells(row[2], v, n)) do pr[#pr + 1] = c end
+    local rc = cells(row[3], v, n)
+    if P.isZero(row[3]) then rc[#rc] = "0" end
+    for _, c in ipairs(rc) do rm[#rm + 1] = c end
+    g.rows[#g.rows + 1] = pr
+    g.rules[#g.rows] = true
+    g.rows[#g.rows + 1] = rm
+  end
+  C.step(st, "On paper", "").grid = g
+
   C.sec(st, "Answer")
   C.step(st, "Quotient", fmt.poly(q)).key = true
   C.step(st, "Remainder", P.isZero(r) and "0" or fmt.poly(r), P.isZero(r) and "Nothing is left, so it divides evenly." or "Its degree is less than the divisor's, so stop. Write it over the divisor.").key = true
@@ -80,6 +113,10 @@ local function synth(A, B, v, c)
   for i, x in ipairs(bottom) do terms[#terms + 1] = P.term(x, (n - i) > 0 and { [v] = n - i } or {}) end
   local q = P.const(0)
   for _, t in ipairs(terms) do q = P.add(q, t) end
+  local g = { bar = 1, rows = { { tostring(c) }, { "", "" }, { "", tostring(bottom[1]) } }, rules = { [2] = true } }
+  for i, x in ipairs(co) do g.rows[1][i + 1] = tostring(x) end
+  for i = 2, #co do g.rows[2][i + 1] = tostring(bottom[i - 1] * c); g.rows[3][i + 1] = tostring(i < #co and bottom[i] or rem) end
+  C.step(st, "On paper", "").grid = g
   C.step(st, "Bottom row", row(bottom) .. "  |  " .. tostring(rem), "The last number is the remainder. The others are the quotient, one power lower than you started.").key = true
   C.step(st, "Quotient", fmt.poly(q)).key = true
   return st, q, P.const(rem)

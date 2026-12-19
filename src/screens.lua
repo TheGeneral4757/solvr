@@ -316,9 +316,12 @@ end
 
 -- A table step: s.grid = { head = {...}?, rows = { {...}, ... }, rules = { [n] = true }?, bar = col? }
 -- Cells are plain text, right-aligned. rules[n] draws a line under row n (0 = under the head).
--- bar = n draws a vertical line after column n (synthetic division). Returns the new y.
+-- bar = n draws a vertical line after column n (synthetic division).
+-- bracket = true: long division. Column 1 holds the divisor next to row 2; the bar and a line over row 2 form the bracket,
+-- and rules start at the bar. Returns the new y.
 local function gridStep(gc, g, x, y, avail, f, acc)
   local all = {}
+  local function sup(c) return (MD.pretty(c):gsub("%^2", "\194\178"):gsub("%^3", "\194\179")) end
   if g.head then all[1] = g.head end
   for _, r in ipairs(g.rows) do all[#all + 1] = r end
   local off = g.head and 1 or 0
@@ -327,24 +330,29 @@ local function gridStep(gc, g, x, y, avail, f, acc)
     size, widths, total = sz, {}, 0
     T.font(gc, size)
     for _, r in ipairs(all) do
-      for c, cell in ipairs(r) do widths[c] = math.max(widths[c] or 0, gc:getStringWidth(MD.pretty(cell))) end
+      for c, cell in ipairs(r) do widths[c] = math.max(widths[c] or 0, gc:getStringWidth(sup(cell))) end
     end
     for _, w in ipairs(widths) do total = total + w + 10 end
     if total <= avail then break end
   end
   local rh = size + 5
+  local bx = x + (widths[1] or 0) + 6 -- x of the bar after column 1
   for ri, r in ipairs(all) do
     local cx = x
+    if g.bracket and ri == 2 then T.col(gc, T.dim(acc, 0.7)); gc:fillRect(bx, y - 1, total - (widths[1] or 0) - 10, 1) end
     for c, cell in ipairs(r) do
       local head = g.head and ri == 1
       T.font(gc, size, head and "b" or "r"); T.col(gc, head and T.MUTED or T.TEXT)
-      local t = MD.pretty(cell)
+      local t = sup(cell)
       cx = cx + widths[c] + 10
       gc:drawString(t, cx - 10 - gc:getStringWidth(t), y, "top")
-      if g.bar == c then T.col(gc, T.dim(acc, 0.7)); gc:fillRect(cx - 4, y - 1, 1, rh) end
+      if (g.bar == c or (g.bracket and c == 1 and ri >= 2)) then T.col(gc, T.dim(acc, 0.7)); gc:fillRect(cx - 4, y - 1, 1, rh) end
     end
     y = y + rh
-    if g.rules and g.rules[ri - off] then T.col(gc, T.dim(acc, 0.7)); gc:fillRect(x, y - 2, total - 4, 1) end
+    if g.rules and g.rules[ri - off] then
+      local rx = g.bracket and bx + 1 or x
+      T.col(gc, T.dim(acc, 0.7)); gc:fillRect(rx, y - 2, x + total - 4 - rx, 1)
+    end
   end
   return y + 2
 end

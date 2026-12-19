@@ -98,17 +98,17 @@ C.add {
     local ans
     if not v.d then
       local d = v.r * v.t
-      C.step(st, "Put in r and t", "d = " .. t(v.r) .. " * " .. t(v.t))
+      C.step(st, "Substitute", "d = " .. t(v.r) .. " * " .. t(v.t))
       C.step(st, "Multiply", "d = " .. dec(d)).key = true
       ans = "d = " .. dec(d)
     elseif not v.r then
-      C.step(st, "Put in d and t", t(v.d) .. " = r * " .. t(v.t))
+      C.step(st, "Substitute", t(v.d) .. " = r * " .. t(v.t))
       local r = v.d / v.t
       C.step(st, "Divide by " .. t(v.t), "r = " .. dec(r), "r is multiplied by " .. t(v.t) .. ", so divide.").change = "/" .. t(v.t)
       st[#st].key = true
       ans = "r = " .. dec(r)
     else
-      C.step(st, "Put in d and r", t(v.d) .. " = " .. t(v.r) .. " * t")
+      C.step(st, "Substitute", t(v.d) .. " = " .. t(v.r) .. " * t")
       local tm = v.d / v.r
       C.step(st, "Divide by " .. t(v.r), "t = " .. dec(tm), "t is multiplied by " .. t(v.r) .. ", so divide.").change = "/" .. t(v.r)
       st[#st].key = true
@@ -172,7 +172,7 @@ C.add {
     local st = C.steps()
     if s:find("change") or s:find("increase") or s:find("decrease") then
       C.step(st, "Formula", "% change = (new - old)/old * 100", "Compare the change to where you started.")
-      C.step(st, "Put in old = " .. t(a) .. ", new = " .. t(b), "(" .. t(b) .. " - " .. t(a) .. ")/" .. t(a) .. " * 100")
+      C.step(st, "Substitute", "(" .. t(b) .. " - " .. fmt.paren(a) .. ")/" .. fmt.paren(a) .. " * 100", "old = " .. t(a) .. ", new = " .. t(b) .. ".")
       if F.isZero(a) then error("the old value is 0, so percent change is undefined", 0) end
       local pc = (b - a) / a * 100
       C.step(st, "Work it out", dec(pc) .. "%").key = true
@@ -180,14 +180,14 @@ C.add {
     end
     if s:find("what percent") or s:find("what %%") then
       C.step(st, "Formula", "percent = part/whole * 100")
-      C.step(st, "Put in part = " .. t(a) .. ", whole = " .. t(b), t(a) .. "/" .. t(b) .. " * 100")
+      C.step(st, "Substitute", t(a) .. "/" .. t(b) .. " * 100", "part = " .. t(a) .. ", whole = " .. t(b) .. ".")
       local pc = a / b * 100
       C.step(st, "Work it out", dec(pc) .. "%").key = true
       return C.one("Percent", nil, dec(pc) .. "%", st)
     end
     if s:find("of what") then
       C.step(st, "Formula", "part = percent * whole")
-      C.step(st, "Put in", t(a) .. " = " .. dec(b / 100) .. "w", t(b) .. "% = " .. dec(b / 100) .. " as a decimal.")
+      C.step(st, "Substitute", t(a) .. " = " .. dec(b / 100) .. "w", t(b) .. "% = " .. dec(b / 100) .. " as a decimal.")
       local w = a / (b / 100)
       C.step(st, "Divide by " .. dec(b / 100), "w = " .. dec(w)).key = true
       return C.one("Find the whole", nil, dec(w), st)
@@ -217,7 +217,7 @@ C.add {
     local st = C.steps()
     C.step(st, "Formula", "I = P * r * t", "Interest = principal * rate * time.")
     C.step(st, "Rate as a decimal", t(n[2]) .. "% = " .. dec(r))
-    C.step(st, "Put in", "I = " .. t(p) .. " * " .. dec(r) .. " * " .. t(tm))
+    C.step(st, "Substitute", "I = " .. t(p) .. " * " .. dec(r) .. " * " .. t(tm))
     local I = p * r * tm
     C.step(st, "Interest", "I = " .. dec(I)).key = true
     C.step(st, "Total", "A = " .. t(p) .. " + " .. dec(I) .. " = " .. dec(p + I), "The total is what you started with plus the interest.").key = true

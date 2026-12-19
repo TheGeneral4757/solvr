@@ -73,5 +73,9 @@ home(); menuItem("About"); shot("29-about")
 home(); typ("?"); shot("30-help"); typ("?"); shot("31-guide")
 solve("x+3=5; 2x-1=7"); shot("32-multi")
 home(); typ("5"); typ("1"); typ("1 -4 1"); shot("33-form-abc")
+local function scrolled(name, n) for _ = 1, n do k("arrowKey", "down") end; shot(name) end
+solve("syn (x^3-2x+5)/(x-1)"); k("enterKey"); shot("34-polydiv-synthetic-top"); scrolled("34-polydiv-synthetic-table", 6)
+solve("div (x^3-2x+5)/(x-1)"); k("enterKey"); scrolled("35-polydiv-long-table", 10); scrolled("35-polydiv-long-table-b", 4)
+solve("simplify (x^2-4)/(x^2-5x+6)"); k("enterKey"); shot("36-rational-simplify")
 if S then for line in S:gmatch("[^;]+") do solve(line); shot("x-" .. line:gsub("[^%w]", "_")); k("enterKey"); typ("1"); shot("x-" .. line:gsub("[^%w]", "_") .. "-steps") end end
 out:close()

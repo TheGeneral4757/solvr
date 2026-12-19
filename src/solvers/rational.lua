@@ -76,6 +76,15 @@ local function unwrap(t) return t:match("^%b()$") and t:sub(2, -2) or t end
 local function rText(r) return unwrap(over(fText(r.n), fText(r.d))) end
 local function rTextExpanded(r) return unwrap(over(fmt.poly(r.n), fmt.poly(r.d))) end
 
+-- Paper cancelling: the multi-term factors of the common factor g, as "(x - 2)" strings for step.strike.
+local function cancelList(g)
+  local out = {}
+  if #P.vars(g) == 0 then return out end
+  local _, list = C.factorPoly(g)
+  for _, f in ipairs(list) do if P.nterms(f) > 1 then out[#out + 1] = "(" .. fmt.poly(f) .. ")" end end
+  return out
+end
+
 -- Flatten a * / chain into top and bottom factor lists. A fraction after / gets flipped.
 local function chain(e, v, top, nums, dens, info)
   while e[1] == "paren" do
@@ -172,10 +181,11 @@ C.add {
     local top, bot = rf(e[2], v), rf(e[3], v)
     local r = { n = P.mul(top.n, bot.d), d = P.mul(top.d, bot.n) }
     local st = C.steps()
-    C.step(st, "Factor top and bottom", rText(r), "Write the top and bottom as products so you can see matching factors.")
+    local fs = C.step(st, "Factor top and bottom", rText(r), "Write the top and bottom as products so you can see matching factors.")
     local xs = exclStep(st, r.d, v)
     local s = reduce(r, v)
     local g = gcd(r.n, r.d, v)
+    fs.strike = cancelList(g)
     if P.degree(g, v) > 0 then
       C.step(st, "Cancel " .. unwrap(fText(g)), rText(s), "A factor on top and bottom divides to 1.").key = true
     else
@@ -213,13 +223,14 @@ C.add {
     if divide then
       C.step(st, "Flip and multiply", over(prodText(nums, true), prodText(dens, true)), "Dividing by a fraction is the same as multiplying by its flip.")
     end
-    C.step(st, "Factor, one fraction", over(prodText(nums), prodText(dens)), "Factor every top and bottom, then write it as one fraction: tops together, bottoms together.")
+    local fs = C.step(st, "Factor, one fraction", over(prodText(nums), prodText(dens)), "Factor every top and bottom, then write it as one fraction: tops together, bottoms together.")
     local all = { n = P.const(1), d = P.const(1) }
     for _, p in ipairs(nums) do all.n = P.mul(all.n, p) end
     for _, p in ipairs(dens) do all.d = P.mul(all.d, p) end
     exclStep(st, dens, v)
     local s = reduce(all, v)
     local g = gcd(all.n, all.d, v)
+    fs.strike = cancelList(g)
     if P.degree(g, v) > 0 then C.step(st, "Cancel " .. unwrap(fText(g)), rText(s), "Matching factors on top and bottom divide to 1.").key = true end
     local r = C.one(divide and "Divide rational expressions" or "Multiply rational expressions", nil, rText(s), st)
     if rText(s) ~= rTextExpanded(s) then r.variants[2] = { label = "Multiplied out", answer = rTextExpanded(s), steps = st }; r.variants[1].label = "Factored" end
