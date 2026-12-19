@@ -17,9 +17,11 @@ fn backup_sync_and_dedupe() {
     assert_eq!(st["link"]["total"], 90_000_000);
     assert_eq!(st["link"]["lastBackup"].as_str().unwrap().len(), 16);
     assert!(st["link"]["free"].is_number() && st["link"]["synced"].is_string());
-    // run 2 saves the synced file (has state now); run 3 sees the same bytes unless the minute changed
+    // later runs see identical bytes unless the minute changed
     let b = backup::run(t.path(), &d).unwrap();
     assert!(b.has_state);
+    backup::run(t.path(), &d).unwrap(); // free-space value settles after the file grew
+    let b = backup::run(t.path(), &d).unwrap();
     let c = backup::run(t.path(), &d).unwrap();
     let same_minute = state::read(&d).unwrap().unwrap()["link"]["lastBackup"] == st["link"]["lastBackup"];
     if same_minute {
