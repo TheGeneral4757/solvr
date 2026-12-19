@@ -10,7 +10,7 @@ Solvr is built for the keypad: digits pick things, and letters are only needed f
 | `ctrl` + `del` (clear) | Clear the box you are typing in. |
 | `del` | Delete one character. |
 | `?` | Help for this screen. Press again for the full guide. |
-| `menu` | Every solver by group, plus Home, Settings, Help, About, Clear history. |
+| `menu` | Verbs first (Solve, Simplify, Factor, Graph, Find, Write, Evaluate), each listing the solvers that do it, then every solver by group, plus Home, Settings, Help, About, Clear history. |
 | touchpad | Click rows, boxes and answer forms. Scroll lists and steps. |
 
 ## Home
@@ -19,6 +19,7 @@ Solvr is built for the keypad: digits pick things, and letters are only needed f
 |---|---|
 | `1`-`9`, `0` | Open a group: 1 Lines, 2 Equations, 3 Inequalities, 4 Systems, 5 Quadratics, 6 Polynomials, 7 Rational, 8 Exponents & radicals, 9 Functions, 0 Word problems. |
 | `tab` (or any letter) | Type in the smart box. |
+| `tab` while typing | When the line under the box shows filled values (`Solve a quadratic equation: a=1 b=-4 c=1`), open that solver's guided form with them filled in. |
 | `enter` | Solve what is in the box. |
 | `up` / `down` | Recent problem types (box empty), or typing history (while typing). |
 
@@ -28,6 +29,7 @@ Solvr is built for the keypad: digits pick things, and letters are only needed f
 |---|---|
 | `enter` | Next box. On the last box, solve. |
 | `space`, `,`, `tab`, arrows | Move between boxes. `1 -4 1` with spaces fills a, b, c. |
+| `up` from the first box | The type-it-all line (forms with more than one box). Type `x^2-4x+1`, press `enter`, and the boxes fill in. It does not solve: check them, then press `enter` on the last box. |
 | `(-)` | Negative sign. `/` makes a fraction: `3/4`. |
 | `1`-`4` | Pick a sign (`<` `<=` `>` `>=`) or a choice. |
 | `ans` | Reuse the last answer. |

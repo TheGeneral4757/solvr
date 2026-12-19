@@ -86,8 +86,8 @@ local function synth(A, B, v, c)
 end
 
 C.add {
-  id = "polydiv", group = G, name = "Divide polynomials", example = "div (x^3-2x+5)/(x-1)",
-  form = { fields = { { k = "a", label = "Divide", kind = "expr", hint = "like x^3-2x+5" }, { k = "b", label = "by", kind = "expr", hint = "like x-1" } },
+  id = "polydiv", verbs = { "Simplify" }, group = G, name = "Divide polynomials", example = "div (x^3-2x+5)/(x-1)",
+  form = { fill = I.over("a", "b"), fields = { { k = "a", label = "Divide", kind = "expr", hint = "like x^3-2x+5" }, { k = "b", label = "by", kind = "expr", hint = "like x-1" } },
     build = function(v) return "div (" .. v.a .. ")/(" .. v.b .. ")" end },
   formula = { "Divide, multiply, subtract, bring down. Repeat.", "Answer: quotient + remainder/divisor", "Synthetic division: only for x - c" },
   teach = { spot = "A polynomial divided by another polynomial.",
@@ -116,8 +116,8 @@ local DEG = { [0] = "constant", "linear", "quadratic", "cubic", "quartic", "quin
 local TERMS = { "monomial", "binomial", "trinomial" }
 
 C.add {
-  id = "classify", group = G, name = "Classify a polynomial", example = "classify 3x^4-2x+1",
-  form = { fields = { { k = "e", label = "Polynomial", kind = "expr", hint = "like 3x^4-2x+1" } }, build = function(v) return "classify " .. v.e end },
+  id = "classify", verbs = { "Find" }, group = G, name = "Classify a polynomial", example = "classify 3x^4-2x+1",
+  form = { fill = I.one("e"), fields = { { k = "e", label = "Polynomial", kind = "expr", hint = "like 3x^4-2x+1" } }, build = function(v) return "classify " .. v.e end },
   formula = { "Degree: the highest power", "0 constant, 1 linear, 2 quadratic, 3 cubic, 4 quartic, 5 quintic", "1 term monomial, 2 binomial, 3 trinomial" },
   teach = { spot = "The question asks for the degree, number of terms, name, or leading coefficient.",
     plan = { "Combine like terms and write it in standard form (highest power first).", "Degree = highest power. Count the terms.", "Name it: degree name + term name." } },

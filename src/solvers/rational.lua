@@ -151,8 +151,8 @@ end
 
 ---------------------------------------------------------------- solvers
 C.add {
-  id = "ratSimplify", group = G, name = "Simplify a rational expression", example = "(x^2-9)/(x^2+5x+6)",
-  form = { fields = { { k = "n", label = "Top", kind = "expr", hint = "like x^2-9" }, { k = "d", label = "Bottom", kind = "expr", hint = "like x^2+5x+6" } },
+  id = "ratSimplify", verbs = { "Simplify", "Factor" }, group = G, name = "Simplify a rational expression", example = "(x^2-9)/(x^2+5x+6)",
+  form = { fill = I.over("n", "d"), fields = { { k = "n", label = "Top", kind = "expr", hint = "like x^2-9" }, { k = "d", label = "Bottom", kind = "expr", hint = "like x^2+5x+6" } },
     build = function(v) return "simplify (" .. v.n .. ")/(" .. v.d .. ")" end },
   formula = { "Factor the top and bottom", "Cancel factors (not terms!) that match", "Excluded values: where the original bottom = 0" },
   teach = { spot = "One fraction with letters on the top and bottom.",
@@ -189,7 +189,7 @@ C.add {
 }
 
 C.add {
-  id = "ratMulDiv", group = G, name = "Multiply / divide rational expressions", example = "(x^2-4)/(x+3) * (x+3)/(x-2)",
+  id = "ratMulDiv", verbs = { "Simplify" }, group = G, name = "Multiply / divide rational expressions", example = "(x^2-4)/(x+3) * (x+3)/(x-2)",
   form = { fields = { { k = "a", label = "First", kind = "expr", hint = "like (x^2-4)/(x+3)" }, { k = "s", label = "Do", kind = "choice", options = { "multiply", "divide" } }, { k = "b", label = "Second", kind = "expr", hint = "like (x+3)/(x-2)" } },
     build = function(v) return "(" .. v.a .. ")" .. (v.s == 2 and "/" or "*") .. "(" .. v.b .. ")" end },
   formula = { "Multiply: top * top over bottom * bottom", "Divide: flip the second fraction, then multiply", "Factor first, cancel, then multiply" },
@@ -228,7 +228,7 @@ C.add {
 }
 
 C.add {
-  id = "ratAddSub", group = G, name = "Add / subtract rational expressions", example = "3/(x+2) + 5/(x-1)",
+  id = "ratAddSub", verbs = { "Simplify" }, group = G, name = "Add / subtract rational expressions", example = "3/(x+2) + 5/(x-1)",
   form = { fields = { { k = "a", label = "First", kind = "expr", hint = "like 3/(x+2)" }, { k = "s", label = "Do", kind = "choice", options = { "add", "subtract" } }, { k = "b", label = "Second", kind = "expr", hint = "like 5/(x-1)" } },
     build = function(v) return "(" .. v.a .. ")" .. (v.s == 2 and "-" or "+") .. "(" .. v.b .. ")" end },
   formula = { "Find the LCD (least common denominator)", "Rewrite each fraction over the LCD", "Add or subtract the tops, keep the bottom" },
@@ -274,8 +274,8 @@ C.add {
 }
 
 C.add {
-  id = "excluded", group = G, name = "Excluded values", example = "excluded (x+1)/(x^2-4)",
-  form = { fields = { { k = "e", label = "Expression", kind = "expr", hint = "like (x+1)/(x^2-4)" } }, build = function(v) return "excluded " .. v.e end },
+  id = "excluded", verbs = { "Find" }, group = G, name = "Excluded values", example = "excluded (x+1)/(x^2-4)",
+  form = { fill = I.one("e"), fields = { { k = "e", label = "Expression", kind = "expr", hint = "like (x+1)/(x^2-4)" } }, build = function(v) return "excluded " .. v.e end },
   formula = { "Excluded values make a bottom equal 0", "Set each bottom factor = 0 and solve" },
   teach = { spot = "The question asks for excluded values, restrictions, or where it is undefined.",
     plan = { "Factor every bottom.", "Set each factor equal to 0.", "Solve. Those values are excluded." } },
@@ -313,8 +313,8 @@ local function ratEq(ctx)
 end
 
 C.add {
-  id = "ratEq", group = G, name = "Solve a rational equation", example = "3/(x-2)=5/(x+2)",
-  form = { fields = { { k = "eq", label = "Equation", kind = "expr", hint = "like 3/(x-2)=5/(x+2)" } }, build = function(v) return v.eq end },
+  id = "ratEq", verbs = { "Solve" }, group = G, name = "Solve a rational equation", example = "3/(x-2)=5/(x+2)",
+  form = { fill = I.one("eq"), fields = { { k = "eq", label = "Equation", kind = "expr", hint = "like 3/(x-2)=5/(x+2)" } }, build = function(v) return v.eq end },
   formula = { "Multiply both sides by the LCD", "Solve what's left", "Throw out answers that make a bottom 0 (extraneous)" },
   teach = { spot = "An equation with the letter on the bottom of a fraction.",
     plan = { "Write the excluded values first.", "Multiply every term by the LCD to clear the fractions.", "Solve the equation that's left.", "Check: throw out any answer that is excluded." },

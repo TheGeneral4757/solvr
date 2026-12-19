@@ -51,17 +51,53 @@ local function editBox(gc, ed, x, y, w, focused, accent, placeholder, size)
   return h
 end
 
+-- Read, choose and fill once per text change (the screens repaint on every key).
+local cache = {}
+function SC.dirty() cache = {} end
+function SC.analyze(text)
+  local key = text .. "\0" .. (S.forced or "")
+  if cache.key == key then return cache end
+  local c = { key = key }
+  cache = c
+  local ok, ctx = pcall(I.read, text)
+  if not ok then c.err = tostring(ctx); return c end
+  c.ctx = ctx
+  local ok2, ch = pcall(C.choose, ctx, S.memory)
+  c.ch = ok2 and ch or {}
+  c.solver = S.forced and C.byId(S.forced) or c.ch.auto
+  c.vals = c.solver and I.fill(c.solver, ctx)
+  return c
+end
+
+-- "a=1 b=-4 c=1" for a solver's filled values.
+local function fillText(s, vals)
+  local t = {}
+  for _, f in ipairs(s.form.fields) do
+    local v = vals[f.k]
+    if v ~= nil then
+      if f.options then t[#t + 1] = tostring(f.options[v] or v)
+      elseif f.kind == "num" or not f.kind then t[#t + 1] = f.k .. "=" .. v
+      else t[#t + 1] = tostring(v) end
+    end
+  end
+  return table.concat(t, "  ")
+end
+
 -- Live 2D preview of typed math, or the reason it can't be read. Returns the new y.
 local function preview(gc, text, x, y, w, accent)
   if not text:find("%S") then return y end
-  local ctx = I.read(text)
-  if #ctx.errors > 0 then
-    return T.para(gc, "Can't read: " .. ctx.errors[1], x, y, w, T.BAD, 9)
-  end
-  local shown = text:gsub("sqrt", "\226\136\154")
-  local L = MD.layout(gc, shown, F().math, false, w)
-  MD.draw(gc, L, x, y, { color = T.TEXT })
-  return y + L.h + 4
+  local ok, ny = pcall(function()
+    local c = SC.analyze(text)
+    local err = c.err or (#c.ctx.errors > 0 and c.ctx.errors[1])
+    if err then return T.para(gc, "Can't read: " .. err, x, y, w, T.BAD, 9) end
+    local shown = text:gsub("sqrt", "\226\136\154")
+    local L = MD.layout(gc, shown, F().math, false, w)
+    MD.draw(gc, L, x, y, { color = T.TEXT })
+    return y + L.h + 4
+  end)
+  if ok then return ny end
+  gc:clipRect("reset")
+  return T.para(gc, "Can't show that yet", x, y, w, T.MUTED, 9)
 end
 
 ---------------------------------------------------------------- splash
@@ -90,10 +126,14 @@ local function splash(gc)
 end
 
 ---------------------------------------------------------------- home
-local function detection(text)
-  local ok, ch = pcall(function() return C.choose(I.read(text), S.memory) end)
-  if ok and ch.auto then return "Detected: " .. ch.auto.name, T.MUTED end
-  if ok and ch.list then return #ch.list .. " possible problems - enter to pick", T.MUTED end
+local function detection(c)
+  local ch = c.ch or {}
+  if ch.auto then
+    local s = ch.auto
+    if c.vals and #s.form.fields > 1 then return s.name .. ": " .. fillText(s, c.vals), T.MUTED end
+    return "Detected: " .. s.name, T.MUTED
+  end
+  if ch.list then return #ch.list .. " possible problems - enter to pick", T.MUTED end
   return "Not sure yet - enter tries the calculator", T.MUTED
 end
 
@@ -111,13 +151,13 @@ local function home(gc)
     local s = C.byId(S.forced)
     y = T.para(gc, "Using: " .. s.name .. (s.example and ("  e.g. " .. s.example) or "") .. "  (esc undo)", PAD, y, W - 2 * PAD, accentOf(S.forced), 9)
   elseif S.box.text:find("%S") then
-    local msg, c = detection(S.box.text)
-    y = T.para(gc, msg, PAD, y, W - 2 * PAD, c, 9)
+    local msg, col = detection(SC.analyze(S.box.text))
+    y = T.para(gc, msg, PAD, y, W - 2 * PAD, col, 9)
   end
   if S.focus and S.box.text:find("%S") then
     y = preview(gc, S.box.text, PAD, y + 2, W - 2 * PAD)
     T.font(gc, 9); T.col(gc, T.MUTED)
-    gc:drawString("enter solve   esc menu   ctrl+del clear", PAD, H - 13, "top")
+    gc:drawString(SC.analyze(S.box.text).vals and "enter solve   tab form   esc menu   ctrl+del clear" or "enter solve   esc menu   ctrl+del clear", PAD, H - 13, "top")
     return
   end
   -- group grid
@@ -195,6 +235,14 @@ local function form(gc)
   T.titleBar(gc, { s.group, s.name }, acc, "esc back")
   local fields = s.form.fields
   local y = T.BAR + 5
+  local smart = I.smart(s)
+  if smart then
+    local sw = W - 2 * PAD
+    local ed = S.form.idx == 0 and S.form.ed or S.form.smart
+    local bh = editBox(gc, ed, PAD, y, sw, S.form.idx == 0, acc, "type it all here, enter fills the boxes", 10)
+    hitArea(PAD, y, sw, bh, { field = 0 })
+    y = y + bh + 6
+  end
   local half = math.floor((W - 2 * PAD - 6) / 2)
   local i = 1
   while i <= #fields do
@@ -233,12 +281,17 @@ local function form(gc)
     y = y + rowH + 5
     i = i + #list
   end
-  local f = fields[S.form.idx]
+  local f = fields[S.form.idx] or {}
   if S.err then y = T.para(gc, S.err, PAD, y, W - 2 * PAD, T.BAD, 9) end
+  if S.form.idx == 0 then y = preview(gc, S.form.ed.text, PAD, y + 2, W - 2 * PAD) end
   if f.kind == "expr" then y = preview(gc, S.form.ed.text, PAD, y + 2, W - 2 * PAD) end
   if f.note then y = T.para(gc, f.note, PAD, y, W - 2 * PAD, T.MUTED, 9) end
   T.font(gc, 9); T.col(gc, T.MUTED)
   local last = S.form.idx == #fields
+  if S.form.idx == 0 then
+    gc:drawString("enter fill the boxes   down boxes   ctrl+del clear", PAD, H - 12, "top")
+    return
+  end
   gc:drawString(last and "enter solve   up/down boxes   ans = last answer" or "enter next box   up/down boxes   ans = last answer", PAD, H - 12, "top")
 end
 
@@ -635,11 +688,11 @@ end
 
 local HELP = {
   home = { tip = "Press a number to pick a topic and fill in boxes, or tab to type a problem the worksheet way.",
-    keys = { { "1-9, 0", "open a topic" }, { "tab", "type in the box" }, { "enter", "solve" }, { "up/down", "recent (or history while typing)" },
+    keys = { { "1-9, 0", "open a topic" }, { "tab", "type in the box; while typing, open that solver's form filled in" }, { "enter", "solve" }, { "up/down", "recent (or history while typing)" },
       { "ctrl+del", "clear the box" }, { "esc", "leave the box / undo a picked solver" }, { "menu", "every solver, settings, about" } } },
   group = { tip = "Pick what the problem asks for.", keys = { { "1-9, 0", "open that one" }, { "up/down", "move" }, { "enter", "open" }, { "esc", "back" } } },
   form = { tip = "Fill each box with numbers. Use (-) for negatives and / for fractions. Type ans to reuse the last answer.",
-    keys = { { "enter", "next box, solve on the last" }, { "space ,", "next box" }, { "up/down", "move between boxes" }, { "1-4", "pick a sign or choice" },
+    keys = { { "enter", "next box, solve on the last" }, { "space ,", "next box" }, { "up/down", "move between boxes (up from the first reaches the type-it-all line)" }, { "1-4", "pick a sign or choice" },
       { "ctrl+del", "clear this box" }, { "esc", "back" } } },
   pick = { tip = "Your input fits more than one problem type. Pick the one the question asks.", keys = { { "1-6", "pick" }, { "enter", "pick the highlighted one" } } },
   result = { tip = "The answer is in the box. Press enter for the work.",

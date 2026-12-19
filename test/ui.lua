@@ -182,5 +182,15 @@ for sz = 1, 3 do
   home(); key("tabKey"); typeText("line (-8,5) (-4,0)"); key("enterKey"); key("enterKey"); key("charIn", "1"); paint()
 end
 
+-- hint under the box, tab opens the filled form, smart line fills the boxes
+home(); key("tabKey"); expect(typeText("x^2-4x+1=0") or paint(), "a=1  b=-4  c=1"); expect(paint(), "tab form")
+expect(key("tabKey"), "type it all here")
+key("enterKey"); expect(paint(), "Quadratic equation")
+home(); key("charIn", "5"); key("charIn", "1"); key("arrowKey", "up")
+expect(paint(), "type it all here")
+typeText("x^2+6x+9"); key("enterKey"); key("enterKey"); expect(paint(), "Quadratic equation")
+home()
+expect(menu[1][1], "Solve"); expect(menu[3][1], "Factor")
+
 print(fails == 0 and "UI ok" or (fails .. " UI failures"))
 os.exit(fails == 0 and 0 or 1)

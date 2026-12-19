@@ -181,6 +181,31 @@ for _, sv in ipairs(C.solvers) do
   end
 end
 
+-- form.fill is the inverse of form.build: filling from the example and building it again gives the same answer
+local VERBS = { Solve = 1, Simplify = 1, Factor = 1, Graph = 1, Find = 1, Write = 1, Evaluate = 1 }
+local nfill = 0
+for _, sv in ipairs(C.solvers) do
+  ok(sv.verbs and #sv.verbs > 0, sv.id .. " has verbs")
+  for _, v in ipairs(sv.verbs or {}) do ok(VERBS[v], sv.id .. " unknown verb " .. v) end
+  local ex = sv.example and sv.example:gsub("%s%s+or%s%s+.*$", "")
+  if ex and sv.form.fill then
+    nfill = nfill + 1
+    local vals = I.fill(sv, I.read(ex))
+    ok(vals, sv.id .. " fill reads its example")
+    if vals then
+      for _, f in ipairs(sv.form.fields) do ok(vals[f.k] ~= nil or f.optional, sv.id .. " fill gives " .. f.k) end
+      local good, text = pcall(sv.form.build, vals)
+      ok(good, sv.id .. " build(fill(example)): " .. tostring(text))
+      if good then
+        local r1, _, e1 = run(ex, sv.id)
+        local r2, _, e2 = run(text, sv.id)
+        ok(r1 and r2 and ans(r1) == ans(r2), sv.id .. " filled '" .. text .. "' answers " .. (r2 and ans(r2) or tostring(e2)) .. " vs " .. (r1 and ans(r1) or tostring(e1)))
+      end
+    end
+  end
+end
+ok(nfill >= 30, "fill covers " .. nfill .. " solvers")
+
 -- ambiguous inputs must give a pick list
 for _, t in ipairs({ "2x+y=6 (4,-4)", "-8,5 -4,0", "2x+3y=6" }) do
   local ch = C.choose(I.read(t))

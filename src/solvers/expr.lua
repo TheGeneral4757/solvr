@@ -3,6 +3,7 @@ local F = req("frac")
 local P = req("poly")
 local fmt = req("fmt")
 local C = req("core")
+local I = req("input")
 local G = "Polynomials"
 
 local function oneExpr(ctx)
@@ -57,8 +58,8 @@ local function isFoil(e)
 end
 
 C.add {
-  id = "expand", group = G, name = "Expand / simplify", example = "(x+2)(x+3)",
-  form = { fields = { { k = "e", label = "Expression", kind = "expr", hint = "like (x+2)(x+3)" } }, build = function(v) return "expand " .. v.e end },
+  id = "expand", verbs = { "Simplify" }, group = G, name = "Expand / simplify", example = "(x+2)(x+3)",
+  form = { fill = I.one("e"), fields = { { k = "e", label = "Expression", kind = "expr", hint = "like (x+2)(x+3)" } }, build = function(v) return "expand " .. v.e end },
   formula = { "Distribute: a(b + c) = ab + ac", "FOIL: (a + b)(c + d) = ac + ad + bc + bd", "(a + b)^2 = a^2 + 2ab + b^2" },
   teach = { spot = "Parentheses multiplied together, or like terms to combine.",
     plan = { "Multiply every term in the first group by every term in the second.", "Combine like terms.", "Write it with the highest power first." },
@@ -271,8 +272,8 @@ end
 C.factorPoly, C.factorText = doFactor, product
 
 C.add {
-  id = "factor", group = G, name = "Factor", example = "x^2+5x+6",
-  form = { fields = { { k = "e", label = "Expression", kind = "expr", hint = "like 6x^2+x-2" } }, build = function(v) return "factor " .. v.e end },
+  id = "factor", verbs = { "Factor" }, group = G, name = "Factor", example = "x^2+5x+6",
+  form = { fill = I.one("e"), fields = { { k = "e", label = "Expression", kind = "expr", hint = "like 6x^2+x-2" } }, build = function(v) return "factor " .. v.e end },
   formula = { "Always take out the GCF first", "x^2 + bx + c: two numbers that multiply to c and add to b", "a^2 - b^2 = (a - b)(a + b)",
     "a^3 - b^3 = (a - b)(a^2 + ab + b^2)", "a^3 + b^3 = (a + b)(a^2 - ab + b^2)" },
   teach = { spot = "A polynomial to write as a product (multiplied pieces).",
