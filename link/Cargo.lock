@@ -591,6 +591,7 @@ name = "solvr-link-core"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "crc32fast",
  "des",
  "flate2",
  "libnspire",

@@ -71,3 +71,21 @@ Every value is an option index (1-based) into the Settings screen list, except `
 ## On disk (PC side)
 
 solvr-link stores the table as JSON. Lua lists become JSON arrays, other tables become objects. Number keys are not used anywhere in this layout.
+
+## In the .tns
+
+Verified on a calculator-saved `Solvr.tns` (2026-12-19). Code: `link/core/src/tns.rs`.
+
+| Layer | Detail |
+|---|---|
+| Container | `*TIMLP0xxx` magic, zip-style local entries (first has no `PK\3\4`), central directory, then a `TIPD` end record (zip's `PK\5\6` is replaced). Parts: `Document.xml`, `Problem1.xml`, both method 13. |
+| Part | 40-byte header (3DES-EDE3-ECB with a fixed key, plain form starts `TIEN0100`: seed at 12..16, 21 bytes of key material at 16..37) + raw deflate, XORed with a 3DES counter keystream whose key comes from that material. The OS gives each part its own material. |
+| Content | TIXC tokenised XML. Close tag = `0x0E` + the tag's dictionary index. |
+| State | Sibling element right after `<sc:script>`: `<sc:state><![CDATA[ ... ]]>`. A never-saved file has none. |
+| State text | The on.save table as Lua source: `local s`, `s={}`, one assignment per leaf, `return s`. Strings and keys are all decimal byte escapes (`\116\101\120\116` = `text`). Nested: `s["settings"]={}` then `s["settings"]["size"]=2`. |
+
+Writing: replace the CDATA text, or for a never-saved file insert `<sc:state>...` after the script with close token `0x0E` + (script index + 1). Then re-deflate, re-encrypt with the part's own header, and fix the local header (CRC over the stored bytes, both sizes = stored size, as Luna does) and the central directory (crc, sizes, offsets, end record).
+
+The OS adds `sc:cry`, `sc:legal`, `sc:schk`, `sc:guid`, `sc:md` on save; they are left alone. Not yet checked on hardware: that the calculator accepts a file with a written state (and, for an OS-saved file, with Luna-style CRC and sizes).
+
+Tools: `cargo run --example dump -- in.tns` prints the state JSON; `cargo run --example inject -- in.tns state.json out.tns` writes one. Empty Lua tables read back as `[]`.
