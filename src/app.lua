@@ -419,7 +419,7 @@ local function openInbox(sel)
   push("inboxItem")
 end
 
-local OVERLAY = { help = 1, guide = 1, formula = 1, graph = 1, teach = 1, compare = 1, settings = 1, about = 1, news = 1, inbox = 1, inboxItem = 1 }
+local OVERLAY = { help = 1, guide = 1, formula = 1, graph = 1, teach = 1, compare = 1, settings = 1, about = 1, news = 1, inbox = 1, inboxItem = 1, license = 1, credits = 1 }
 local function back()
   local m = S.mode
   if OVERLAY[m] then pop()
@@ -648,6 +648,8 @@ function on.charIn(ch)
     if ch == "5" then pop() end
   elseif m == "compare" then
     edInsert(S.cmp.ed, ch); S.cmp.msg = nil
+  elseif m == "about" then
+    if ch == "1" then push("license") elseif ch == "2" then push("credits") end
   elseif m == "inbox" then
     local n = tonumber(ch)
     if n and n >= 1 and S.inbox[n] then openInbox(n) end
@@ -881,7 +883,7 @@ function on.mouseDown(x, y)
     elseif hit.key then on.charIn(hit.key); return
     end
   elseif m == "result" then on.enterKey(); return
-  elseif m == "steps" or m == "help" or m == "guide" or m == "teach" or m == "news" or m == "inboxItem" then
+  elseif m == "steps" or m == "help" or m == "guide" or m == "teach" or m == "news" or m == "inboxItem" or m == "license" or m == "credits" then
     local H = platform.window:height()
     if y < H / 3 then scroll(-40) elseif y > H * 2 / 3 then scroll(40)
     elseif m == "steps" then on.enterKey(); return

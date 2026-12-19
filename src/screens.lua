@@ -774,17 +774,17 @@ local function about(gc)
   T.font(gc, 10); T.col(gc, T.MUTED); gc:drawString("v" .. C.VERSION, x + 6, y + 6, "top")
   y = y + 26
   local lines = {
-    { "by James Thiessen (TheGeneral4757)", T.TEXT },
-    { "Copyright (c) 2026 - GPL-3.0", T.TEXT },
+    { "By James Thiessen (TheGeneral4757)", T.TEXT },
+    { "\194\169 2026 James Thiessen. GPL-3.0. No warranty.", T.TEXT },
     { "github.com/TheGeneral4757/solvr", T.ACCENT },
-    { "Built " .. B.date .. ", commit " .. B.commit, T.MUTED },
-    { #C.solvers .. " solvers, " .. B.tests .. " tests passed", T.MUTED },
+    { "Built " .. B.date .. ", commit " .. B.commit .. ", " .. #C.solvers .. " solvers", T.MUTED },
+    { "Not affiliated with Texas Instruments.", T.MUTED },
     { "Last backup: " .. (S.link.lastBackup or "never"), T.TEXT },
     { "Saved data: " .. kb(S.saveSize()) .. ", room left: " .. (S.link.free and kb(S.link.free) or "unknown, plug in to sync"), T.TEXT },
   }
   for _, l in ipairs(lines) do y = T.para(gc, l[1], PAD, y, W - 2 * PAD, l[2], 10) + 2 end
   T.font(gc, 9); T.col(gc, T.MUTED)
-  gc:drawString("enter: what's new", PAD, T.H() - 12, "top")
+  gc:drawString("enter: what's new   1: license   2: credits", PAD, T.H() - 12, "top")
 end
 
 local function scrollText(gc, crumbs, items, footer)
@@ -834,6 +834,27 @@ local function inboxItem(gc)
   if it.kind == "doc" and it.body == "" then items[#items + 1] = { text = "This item is a document with no text." }
   else items[#items + 1] = { text = it.body } end
   scrollText(gc, { "Inbox", "Read" }, items)
+end
+
+local function license(gc)
+  scrollText(gc, { "About", "License" }, {
+    { head = "Free software" },
+    { text = "Solvr is free software under the GNU General Public License v3.0. You may use, share and change it under those terms." },
+    { head = "No warranty" },
+    { text = "It comes with no warranty, to the extent the law allows. Check your answers." },
+    { text = "The full license text is the LICENSE file in the repository: github.com/TheGeneral4757/solvr" },
+    { head = "Trademarks" },
+    { text = "Not affiliated with Texas Instruments. TI-Nspire is a trademark of Texas Instruments." },
+  })
+end
+
+local function credits(gc)
+  scrollText(gc, { "About", "Credits" }, {
+    { head = "Solvr" }, { text = "By James Thiessen (TheGeneral4757)." },
+    { head = "Luna" }, { text = "Packs the .tns file. By Olivier Armand, Mozilla Public License 1.1." },
+    { head = "Lua" }, { text = "The language the calculator runs. lua.org, PUC-Rio, MIT license." },
+    { head = "libnspire, nspire-cli" }, { text = "Used for the PC side (coming later)." },
+  })
 end
 
 local function news(gc)
@@ -893,7 +914,7 @@ end
 local SCREENS = {
   splash = splash, home = home, group = group, form = form, pick = pick, result = result, steps = steps,
   graph = graph, formula = formula, teach = teach, compare = compare, settings = settings, about = about,
-  news = news, inbox = inbox, inboxItem = inboxItem, help = help, guide = guide,
+  news = news, license = license, credits = credits, inbox = inbox, inboxItem = inboxItem, help = help, guide = guide,
 }
 
 function SC.paint(gc)

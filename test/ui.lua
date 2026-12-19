@@ -254,7 +254,10 @@ local function about() for _, g in ipairs(menu) do if g[1] == "Solvr" then for i
 on.restore(v3); about(); local ab = paint()
 expect(ab, "Last backup: 2026-12-18 20:00"); expect(ab, "Saved data: "); expect(ab, "room left: 1.4 MB"); home()
 on.restore({ link = {} })
-about(); ab = paint(); expect(ab, "Last backup: never"); expect(ab, "unknown, plug in to"); home()
+about(); ab = paint(); expect(ab, "James Thiessen. GPL-3.0. No warranty."); expect(ab, "Not affiliated with Texas Instruments")
+expect(key("charIn", "1"), "Free software"); expect(paint(), "trademark of Texas Instruments"); key("arrowKey", "down"); key("escapeKey")
+expect(key("charIn", "2"), "Olivier Armand"); expect(paint(), "libnspire"); key("escapeKey"); expect(paint(), "enter: what")
+expect(ab, "Last backup: never"); expect(ab, "unknown, plug in to"); home()
 
 print(fails == 0 and "UI ok" or (fails .. " UI failures"))
 os.exit(fails == 0 and 0 or 1)
