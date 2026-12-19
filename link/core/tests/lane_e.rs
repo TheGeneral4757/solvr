@@ -11,7 +11,7 @@ fn calc() -> MockDevice {
 #[test]
 fn backup_sync_and_dedupe() {
     let (d, t) = (calc(), tempfile::tempdir().unwrap());
-    let a = backup::run(t.path(), &d).unwrap();
+    let a = backup::run(t.path(), &d, "james").unwrap();
     assert!(a.created && !a.has_state);
     let st = state::read(&d).unwrap().unwrap();
     assert_eq!(st["link"]["total"], 90_000_000);
@@ -19,7 +19,7 @@ fn backup_sync_and_dedupe() {
     assert!(st["link"]["free"].is_number() && st["link"]["synced"].is_string());
     // an unchanged calc makes no new copy and is not written to
     let before = d.download("/Solvr.tns").unwrap();
-    let b = backup::run(t.path(), &d).unwrap();
+    let b = backup::run(t.path(), &d, "james").unwrap();
     assert!(!b.created, "{b:?}"); assert!(b.has_state);
     assert_eq!(b.name, a.name);
     assert_eq!(d.download("/Solvr.tns").unwrap(), before);
@@ -32,15 +32,15 @@ fn backup_sync_and_dedupe() {
 fn restore_keeps_current() {
     let (d, t) = (calc(), tempfile::tempdir().unwrap());
     let orig = d.download("/Solvr.tns").unwrap();
-    backup::run(t.path(), &d).unwrap();
+    backup::run(t.path(), &d, "james").unwrap();
     let name = backup::list(t.path()).unwrap()[0].clone();
     let mut m = Map::new();
     m.insert("update".into(), json!("9.9.9"));
     state::set_link(&d, m).unwrap();
-    backup::restore(t.path(), &d, &name).unwrap();
+    backup::restore(t.path(), &d, &name, "james").unwrap();
     // the calc now holds the first backup's bytes (which is the post-fresh original)
     assert_eq!(d.download("/Solvr.tns").unwrap(), orig);
-    assert!(backup::restore(t.path(), &d, "../x").is_err());
+    assert!(backup::restore(t.path(), &d, "../x", "james").is_err());
 }
 
 #[test]

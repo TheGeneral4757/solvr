@@ -46,11 +46,11 @@ fn save(lib: &Path, bytes: &[u8]) -> Result<BackupInfo> {
 }
 
 /// Back up, then sync the link fields (lastBackup, synced, free, total) onto the calculator.
-pub fn run(lib: &Path, dev: &dyn Device) -> Result<BackupInfo> {
+pub fn run(lib: &Path, dev: &dyn Device, by: &str) -> Result<BackupInfo> {
     let info = save(lib, &dev.download(state::PATH)?)?;
     if !info.created {
         // Nothing changed on the calc: no write, so lastBackup keeps the time of the last real backup.
-        log::write(lib, "james", "backup", &format!("unchanged since {}", info.name))?;
+        log::write(lib, by, "backup", &format!("unchanged since {}", info.name))?;
         return Ok(info);
     }
     let now = log::now();
@@ -67,7 +67,7 @@ pub fn run(lib: &Path, dev: &dyn Device) -> Result<BackupInfo> {
         std::fs::write(root(lib).join("latest/state.json"), serde_json::to_string_pretty(&s)?)?;
     }
     std::fs::write(root(lib).join("latest/Solvr.tns"), synced)?;
-    log::write(lib, "james", "backup", &format!("saved {} ({} bytes)", info.name, info.bytes))?;
+    log::write(lib, by, "backup", &format!("saved {} ({} bytes)", info.name, info.bytes))?;
     Ok(info)
 }
 
@@ -85,7 +85,7 @@ pub fn list(lib: &Path) -> Result<Vec<String>> {
 
 /// Put backup `which` (a name from `list`, or "latest") back on the calculator.
 /// The current calculator copy is saved as a new backup first.
-pub fn restore(lib: &Path, dev: &dyn Device, which: &str) -> Result<()> {
+pub fn restore(lib: &Path, dev: &dyn Device, which: &str, by: &str) -> Result<()> {
     let src = root(lib).join(which).join("Solvr.tns");
     if which.contains(['/', '\\']) || which.starts_with('.') {
         bail!("bad backup name: {which}");
@@ -96,5 +96,5 @@ pub fn restore(lib: &Path, dev: &dyn Device, which: &str) -> Result<()> {
         save(lib, &cur)?;
     }
     dev.upload(state::PATH, &data)?;
-    log::write(lib, "james", "restore", which)
+    log::write(lib, by, "restore", which)
 }

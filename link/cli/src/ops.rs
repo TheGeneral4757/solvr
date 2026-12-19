@@ -16,14 +16,6 @@ fn to(v: impl serde::Serialize) -> Result<Value> {
     Ok(serde_json::to_value(v)?)
 }
 
-/// Backup and restore log as "james" inside core; add a line for anyone else.
-fn also_log(lib: &Path, by: &str, action: &str, detail: &str) -> Result<()> {
-    if by != "james" {
-        log::write(lib, by, action, detail)?;
-    }
-    Ok(())
-}
-
 pub fn info(dev: &dyn Device) -> Result<Value> {
     to(dev.info()?)
 }
@@ -37,8 +29,7 @@ pub fn read_state(dev: &dyn Device) -> Result<Value> {
 }
 
 pub fn backup(lib: &Path, dev: &dyn Device, by: &str) -> Result<Value> {
-    let b = backup::run(lib, dev)?;
-    also_log(lib, by, "backup", &format!("{} (created: {})", b.name, b.created))?;
+    let b = backup::run(lib, dev, by)?;
     to(b)
 }
 
@@ -47,8 +38,7 @@ pub fn backups(lib: &Path) -> Result<Value> {
 }
 
 pub fn restore(lib: &Path, dev: &dyn Device, which: &str, by: &str) -> Result<Value> {
-    backup::restore(lib, dev, which)?;
-    also_log(lib, by, "restore", which)?;
+    backup::restore(lib, dev, which, by)?;
     Ok(json!({"restored": which}))
 }
 
@@ -67,6 +57,9 @@ pub fn send_file(lib: &Path, dev: &dyn Device, file: &Path, dir: &str, force: bo
     let data = std::fs::read(file).with_context(|| format!("cannot read {}", file.display()))?;
     let path = format!("{}/{name}", dir.trim_end_matches('/'));
     let exists = dev.list(dir)?.iter().any(|e| e.name == name);
+    if path == "/Solvr.tns" {
+        bail!("use install to replace Solvr.tns (it keeps your saved data)");
+    }
     if exists && !force {
         bail!("{path} already exists on the calculator (use --force to overwrite)");
     }
