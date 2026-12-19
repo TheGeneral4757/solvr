@@ -92,7 +92,7 @@ local function siText(m, b) return "y = " .. fmt.poly(siPoly(m, b)) end
 
 -- Point-slope -> slope-intercept steps. Returns b.
 local function psToSI(m, p, st)
-  C.step(st, "Point-slope", pointSlopeText(m, p), "Use y - y1 = m(x - x1) with m = " .. tostring(m) .. " and the point " .. fmt.point(p.x, p.y) .. ".")
+  C.step(st, "Substitute (point-slope)", pointSlopeText(m, p), "Use y - y1 = m(x - x1) with m = " .. tostring(m) .. " and the point " .. fmt.point(p.x, p.y) .. ".")
   local rhs = P.sub(P.scale(P.var("x"), m), P.const(m * p.x))
   if not F.isZero(m) and not F.isZero(p.x) then
     C.step(st, "Distribute", fmt.minus("y", p.y) .. " = " .. fmt.poly(rhs), "Multiply " .. tostring(m) .. " by each term in the parentheses.")

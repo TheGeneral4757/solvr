@@ -78,5 +78,9 @@ k("tabKey"); shot("35-form-filled")
 k("arrowKey", "up"); k("arrowKey", "up"); k("arrowKey", "up"); typ("3x^2+5x-2"); shot("36-smart-line")
 k("enterKey"); shot("37-smart-filled")
 home(); k("tabKey"); typ("y=2x+1, 3x+y=11"); shot("38-hint-system"); k("tabKey"); k("arrowKey", "up"); k("arrowKey", "up"); k("arrowKey", "up"); shot("39-system-smart")
+local function scrolled(name, n) for _ = 1, n do k("arrowKey", "down") end; shot(name) end
+solve("syn (x^3-2x+5)/(x-1)"); k("enterKey"); shot("40-polydiv-synthetic-top"); scrolled("40-polydiv-synthetic-table", 6)
+solve("div (x^3-2x+5)/(x-1)"); k("enterKey"); scrolled("41-polydiv-long-table", 10); scrolled("41-polydiv-long-table-b", 4)
+solve("simplify (x^2-4)/(x^2-5x+6)"); k("enterKey"); shot("42-rational-simplify")
 if S then for line in S:gmatch("[^;]+") do solve(line); shot("x-" .. line:gsub("[^%w]", "_")); k("enterKey"); typ("1"); shot("x-" .. line:gsub("[^%w]", "_") .. "-steps") end end
 out:close()

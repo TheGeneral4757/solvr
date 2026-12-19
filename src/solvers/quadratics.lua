@@ -118,9 +118,9 @@ end
 local function formula(a, b, c, v, st)
   local disc = b * b - 4 * a * c
   C.step(st, "Quadratic formula", v .. " = (-b " .. PM .. " " .. SQ .. "(b^2 - 4ac))/(2a)", "Works for every quadratic ax^2 + bx + c = 0.")
-  C.step(st, "a = " .. a .. ", b = " .. b .. ", c = " .. c,
+  C.step(st, "Substitute",
     v .. " = (" .. (b == 0 and "0" or ("-" .. n(b))) .. " " .. PM .. " " .. SQ .. "(" .. n(b) .. "^2 - 4(" .. a .. ")(" .. c .. ")))/(2(" .. a .. "))",
-    "Put a, b and c into the formula. Use parentheses around negatives.")
+    "a = " .. a .. ", b = " .. b .. ", c = " .. c .. ". Parentheses around negatives.")
   C.step(st, "Simplify", v .. " = (" .. (-b) .. " " .. PM .. " " .. SQ .. n(disc) .. ")/" .. (2 * a), "b^2 - 4ac = " .. disc .. " (this is the discriminant).").key = true
   local cplx
   if disc < 0 then
@@ -346,8 +346,11 @@ C.add {
     C.step(st, "Factor the square", ans, "x^2 + " .. tostring(bb) .. "x + " .. tostring(h2) .. " = (x + " .. tostring(hh) .. ")^2.").key = true
     -- vertex by formula
     local st2 = C.steps()
-    C.step(st2, "h = -b/(2a)", "h = -(" .. tostring(b) .. ")/(2 * " .. fmt.paren(a) .. ") = " .. tostring(h), "The x of the vertex.").key = true
-    C.step(st2, "k = f(h)", "k = " .. fmt.paren(a) .. "(" .. tostring(h) .. ")^2 + " .. fmt.paren(b) .. "(" .. tostring(h) .. ") + " .. fmt.paren(c) .. " = " .. tostring(k), "Put h into the equation to get the y of the vertex.").key = true
+    C.step(st2, "Formula for h", "h = -b/(2a)", "The x of the vertex.")
+    C.step(st2, "Substitute", "h = -" .. fmt.paren(b) .. "/(2 * " .. fmt.paren(a) .. ")", "a = " .. tostring(a) .. ", b = " .. tostring(b) .. ". Parentheses around negatives.")
+    C.step(st2, "Simplify", "h = " .. tostring(h)).key = true
+    C.step(st2, "Substitute h", "k = " .. fmt.paren(a) .. "(" .. fmt.paren(h) .. ")^2 + " .. fmt.paren(b) .. "(" .. fmt.paren(h) .. ") + " .. fmt.paren(c), "Put h into the equation to get the y of the vertex.")
+    C.step(st2, "Simplify", "k = " .. tostring(k)).key = true
     local dir = F.neg(a) and "opens down, max " or "opens up, min "
     local vtx = "vertex (" .. tostring(h) .. ", " .. tostring(k) .. "), axis " .. v .. " = " .. tostring(h) .. ", " .. dir .. tostring(k)
     C.step(st2, "Read it off", vtx, F.neg(a) and "a is negative, so the parabola opens down and the vertex is the highest point." or "a is positive, so it opens up and the vertex is the lowest point.")
