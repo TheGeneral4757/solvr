@@ -227,11 +227,74 @@ local function group(gc)
   gc:drawString("number or enter to open", T.PAD, T.H() - 12, "top")
 end
 
+---------------------------------------------------------------- grid form (x | y table + optional boxes)
+local function gridForm(gc, s, acc)
+  local W, H, PAD = T.W(), T.H(), T.PAD
+  local g = S.form.grid
+  local fields = s.form.fields
+  local onGrid = S.form.idx == 1
+  T.titleBar(gc, { s.group, s.name }, acc, "esc back")
+  local y0 = T.BAR + 5
+  local cw, rh = 58, 15
+  T.font(gc, 9, "b"); T.col(gc, onGrid and acc or T.MUTED)
+  gc:drawString("x", PAD + 4, y0, "top")
+  gc:drawString("y", PAD + cw + 6, y0, "top")
+  local top = y0 + 14
+  local vis = math.max(1, math.floor((H - 28 - top) / rh))
+  g.top = g.top or 1
+  if g.r < g.top then g.top = g.r end
+  if g.r > g.top + vis - 1 then g.top = g.r - vis + 1 end
+  local used = 0
+  for _, row in ipairs(g.rows) do if row[1] ~= "" or row[2] ~= "" then used = used + 1 end end
+  for i = 0, vis - 1 do
+    local r = g.top + i
+    if not g.rows[r] then break end
+    local y = top + i * rh
+    for c = 1, 2 do
+      local x = PAD + (c - 1) * (cw + 2)
+      local cur = onGrid and r == g.r and c == g.c
+      local ed = cur and S.form.ed or { text = g.rows[r][c], cur = 0 }
+      T.box(gc, x, y, cw, rh - 1, cur and acc or T.LINE, T.CARD)
+      T.font(gc, 10)
+      local before = ed.text:sub(1, ed.cur)
+      local off = math.max(0, gc:getStringWidth(before) - (cw - 10))
+      gc:clipRect("set", x + 1, y + 1, cw - 2, rh - 3)
+      T.col(gc, T.TEXT)
+      gc:drawString(ed.text, x + 4 - off, y + 1, "top")
+      if cur then T.col(gc, acc); gc:fillRect(x + 4 - off + gc:getStringWidth(before), y + 2, 2, rh - 5) end
+      gc:clipRect("reset")
+      hitArea(x, y, cw, rh - 1, { cell = { r, c } })
+    end
+  end
+  -- right side: the optional boxes
+  local x0 = PAD + 2 * cw + 14
+  local w = W - PAD - x0
+  local y = y0
+  for fi = 2, #fields do
+    local fd = fields[fi]
+    local cur = S.form.idx == fi
+    T.font(gc, 9); T.col(gc, cur and acc or T.MUTED)
+    gc:drawString(fd.label .. " (optional)", x0, y, "top")
+    local ed = cur and S.form.ed or { text = type(S.form.vals[fd.k]) == "string" and S.form.vals[fd.k] or "", cur = 0 }
+    local h = editBox(gc, ed, x0, y + 12, w, cur, acc, fd.hint, 9)
+    hitArea(x0, y, w, h + 12, { field = fi })
+    y = y + h + 18
+  end
+  T.font(gc, 9); T.col(gc, T.MUTED)
+  gc:drawString(used .. " point" .. (used == 1 and "" or "s") .. ", row " .. g.r .. " of " .. #g.rows, x0, y, "top")
+  y = y + 13
+  if S.err then T.para(gc, S.err, x0, y, w, T.BAD, 9) end
+  T.font(gc, 9); T.col(gc, T.MUTED)
+  gc:drawString("enter down   tab x/y   up/down rows   (-) . /", PAD, H - 25, "top")
+  gc:drawString("del on empty: remove row   ctrl+del clear   down: boxes", PAD, H - 13, "top")
+end
+
 ---------------------------------------------------------------- form
 local function form(gc)
   local W, H, PAD = T.W(), T.H(), T.PAD
   local s = C.byId(S.form.id)
   local acc = C.groupOf(s).color
+  if s.form.grid then return gridForm(gc, s, acc) end
   T.titleBar(gc, { s.group, s.name }, acc, "esc back")
   local fields = s.form.fields
   local y = T.BAR + 5

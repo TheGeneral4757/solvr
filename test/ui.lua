@@ -131,6 +131,23 @@ for gi = 0, 9 do
     key("escapeKey")
   end
 end
+-- grid form: x column, y column, boxes, solve, come back with the table kept, del removes a row
+home(); key("charIn", "0"); expect(key("charIn", "1"), "Predict y at x")
+typeText("1"); key("enterKey"); typeText("2"); key("enterKey"); typeText("3"); key("tabKey"); typeText("7")
+key("arrowKey", "up"); typeText("4"); key("arrowKey", "up"); typeText("2")
+key("arrowKey", "down"); key("arrowKey", "down"); key("arrowKey", "down") -- last row, then the boxes
+typeText("5"); key("enterKey"); typeText("10")
+expect(key("enterKey"), "enter steps")
+key("charIn", "7"); key("arrowKey", "left"); key("escapeKey")
+expect(key("enterKey"), "Predicted y") -- Predictions is the default variant
+key("escapeKey"); key("escapeKey")
+expect(paint(), "3 points")
+key("arrowKey", "up"); key("arrowKey", "up"); key("arrowKey", "up") -- back in the grid
+key("backspaceKey"); key("tabKey"); key("backspaceKey"); key("backspaceKey"); expect(paint(), "2 points")
+key("clearKey"); expect(paint(), "0 points")
+expect(key("enterKey"), "Predict y at x"); key("enterKey"); key("enterKey"); expect(paint(), "at least 2 points")
+local saved0 = on.save(); on.restore(saved0)
+home()
 -- every solver's example through every screen
 for _, ex in ipairs(EXAMPLES) do
   home(); key("tabKey"); typeText(ex)
