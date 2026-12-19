@@ -232,11 +232,21 @@ end
 
 local function col(gc, c) gc:setColorRGB(c[1], c[2], c[3]) end
 
+-- Strike-through (paper-style cancelling): a line through struck text; remembers its x extent in o.sx1/o.sx2.
+local function strike(gc, n, x, base, o)
+  col(gc, o.strikeColor or o.color)
+  local y = base - math.floor(n.a * 0.38 + 0.5)
+  gc:fillRect(x, y, n.w, 1)
+  o.sx1 = math.min(o.sx1 or x, x)
+  o.sx2 = math.max(o.sx2 or 0, x + n.w)
+end
+
 draw = function(gc, n, x, base, o)
   if n.k == "t" then
     setf(gc, n.size)
     col(gc, inHl(o.hl, n.p, n.q) and o.hlColor or o.color)
     gc:drawString(n.s, x, base, "baseline")
+    if inHl(o.strike, n.p, n.q) then strike(gc, n, x, base, o) end
   elseif n.k == "g" then
     if n.bare then drawSeq(gc, n.items, x, base, o); return end
     local c = inHl(o.hl, n.p, n.q) and o.hlColor or o.color
@@ -251,6 +261,9 @@ draw = function(gc, n, x, base, o)
       gc:drawString(")", x + n.w - n.pw, base, "baseline")
     end
     drawSeq(gc, n.items, x + n.pw, base, o)
+    if o.strike and n.p and n.q then
+      for _, r in ipairs(o.strike) do if r[1] <= n.p and r[2] >= n.q then strike(gc, n, x, base, o) end end
+    end
   elseif n.k == "frac" then
     local bar = base - n.axis
     col(gc, o.color)
@@ -328,7 +341,8 @@ function MD.layout(gc, text, size, bold, maxW)
   return L
 end
 
--- Draw a layout with its top-left at x, y. o = { color, hl = {{from,to}}, hlColor, align = "left"|"right"|"center", width }
+-- Draw a layout with its top-left at x, y. o = { color, hl = {{from,to}}, hlColor, strike = {{from,to}}, strikeColor,
+-- align = "left"|"right"|"center", width }. Ranges are byte positions in MD.pretty(text).
 function MD.draw(gc, L, x, y, o)
   style = L.bold and "b" or "r"
   for _, l in ipairs(L.lines) do
@@ -343,6 +357,24 @@ end
 
 -- Baseline offset of the first line (to line up text beside it).
 function MD.ascent(L) return L.lines[1] and L.lines[1].a or 0 end
+
+-- Byte ranges of each whole occurrence of sub in text (both prettied), for o.strike.
+-- sub may be a list of strings.
+function MD.find(text, sub)
+  text = MD.pretty(text)
+  local out = {}
+  for _, one in ipairs(type(sub) == "table" and sub or { sub }) do
+    one = MD.pretty(one)
+    local i = 1
+    while true do
+      local a, b = text:find(one, i, true)
+      if not a then break end
+      out[#out + 1] = { a, b }
+      i = b + 1
+    end
+  end
+  return #out > 0 and out or nil
+end
 
 -- Character ranges of text that differ from prev (both prettied), or nil.
 local function chars(s)

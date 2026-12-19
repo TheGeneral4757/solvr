@@ -353,6 +353,24 @@ local function changeText(c)
   return MD.pretty(c):gsub("^/", "\195\183"):gsub("^%*", "\195\151")
 end
 
+-- Paper style: the whole term in side text t that a "+6" / "-x" change cancels, as a strike range.
+local function cancelRange(t, change)
+  local sign, term = change:match("^([%+%-])(.+)$")
+  if not sign then return nil end
+  t, term = MD.pretty(t), MD.pretty(term)
+  local want = sign == "+" and "-" or "+"
+  local function ends(b) local c = t:sub(b + 1, b + 1); return c == "" or c == " " end
+  local i = 1
+  while true do
+    local a, b = t:find(" " .. want .. " " .. term, i, true)
+    if not a then break end
+    if ends(b) then return { { a + 1, b } } end
+    i = a + 1
+  end
+  local lead = want == "-" and ("-" .. term) or term
+  if t:sub(1, #lead) == lead and ends(#lead) and #lead < #t then return { { 1, #lead } } end
+end
+
 local function steps(gc)
   local W, H, PAD = T.W(), T.H(), T.PAD
   local f = F()
@@ -377,9 +395,25 @@ local function steps(gc)
   gc:clipRect("set", 0, top, W, H - top)
   local y = top + 3 - S.scroll
   local y0 = y
-  local prevL, prevR, prevRw
+  local prevL, prevR
+  local paper = S.settings.work ~= 2
+  local soft = T.dim(acc, 0.75)
+  local prevSL, prevSR, prevRw
+  -- "-6   -6" under each side: under the struck term if there is one, else at the side's end
+  local function opRow(change, y)
+    local ct = changeText(change)
+    if paper then T.font(gc, f.small); T.col(gc, soft) else T.font(gc, f.small, "b"); T.col(gc, T.dim(acc, 0.9)) end
+    local cw = gc:getStringWidth(ct)
+    local lx = prevSL and math.floor((prevSL[1] + prevSL[2] - cw) / 2) or (x0 + eqX - cw)
+    local rx = prevSR and math.floor((prevSR[1] + prevSR[2] - cw) / 2) or (x0 + eqX + 16 + math.max(0, prevRw - cw))
+    gc:drawString(ct, lx, y, "top")
+    gc:drawString(ct, rx, y, "top")
+    return y + f.small
+  end
   for i = 1, count do
     local s = v.steps[i]
+    local nxt = i < count and v.steps[i + 1] or nil
+    local chain = paper and not S.explain and nxt and nxt.change
     local math_ = s[2] or ""
     if s.section then
       T.font(gc, f.text, "b"); T.col(gc, acc)
@@ -401,13 +435,9 @@ local function steps(gc)
       if Ll.w > eqX then l = nil end
     end
     -- change annotation under the previous line
-    if s.change and l and prevL then
-      local ct = changeText(s.change)
-      T.font(gc, f.small, "b"); T.col(gc, T.dim(acc, 0.9))
-      local cw = gc:getStringWidth(ct)
-      gc:drawString(ct, x0 + eqX - cw, y - 3, "top")
-      gc:drawString(ct, x0 + eqX + 16 + math.max(0, prevRw - cw), y - 3, "top")
-      y = y + f.small + 3
+    -- compact: change annotation above this line (paper draws it under the previous line instead)
+    if s.change and l and prevL and not paper then
+      y = opRow(s.change, y - 3) + 3
     end
     -- label: right side if it fits, else its own line
     T.font(gc, f.small)
@@ -432,16 +462,27 @@ local function steps(gc)
     if l then
       local hlL = prevL and MD.diff(prevL, l) or nil
       local hlR = prevR and MD.diff(prevR, rr) or nil
-      MD.draw(gc, Ll, x0 + eqX - Ll.w, y + (MD.ascent(Lr) - MD.ascent(Ll)) * (MD.ascent(Lr) > MD.ascent(Ll) and 1 or 0), { color = mathColor, hl = hlL, hlColor = acc })
+      -- paper: strike the term the next step's change cancels
+      local stL, stR
+      if paper and s.strike then stL, stR = MD.find(l, s.strike), MD.find(rr, s.strike) end
+      if paper and nxt and nxt.change and not (stL or stR) then
+        stL = cancelRange(l, nxt.change)
+        if not stL then stR = cancelRange(rr, nxt.change) end
+      end
+      local oL = { color = mathColor, hl = hlL, hlColor = acc, strike = stL, strikeColor = soft }
+      local oR = { color = mathColor, hl = hlR, hlColor = acc, strike = stR, strikeColor = soft }
+      MD.draw(gc, Ll, x0 + eqX - Ll.w, y + (MD.ascent(Lr) - MD.ascent(Ll)) * (MD.ascent(Lr) > MD.ascent(Ll) and 1 or 0), oL)
       local ay = y + math.max(0, MD.ascent(Ll) - MD.ascent(Lr))
       local base = y + math.max(MD.ascent(Ll), MD.ascent(Lr))
       T.font(gc, f.math, s.key and "b" or "r"); T.col(gc, T.TEXT)
       gc:drawString(rel, x0 + eqX + 8 - math.floor(gc:getStringWidth(rel) / 2), base, "baseline")
-      MD.draw(gc, Lr, x0 + eqX + 16, ay, { color = mathColor, hl = hlR, hlColor = acc })
+      MD.draw(gc, Lr, x0 + eqX + 16, ay, oR)
       h = math.max(Ll.h, Lr.h) + math.abs(MD.ascent(Ll) - MD.ascent(Lr))
       prevL, prevR, prevRw = l, rr, Lr.w
+      prevSL = oL.sx1 and { oL.sx1, oL.sx2 } or nil
+      prevSR = oR.sx1 and { oR.sx1, oR.sx2 } or nil
     else
-      MD.draw(gc, Lm, x0, y, { color = mathColor })
+      MD.draw(gc, Lm, x0, y, { color = mathColor, strike = paper and s.strike and MD.find(math_, s.strike), strikeColor = soft })
       h = Lm.h
       prevL, prevR = nil, nil
     end
@@ -451,11 +492,13 @@ local function steps(gc)
       gc:drawString(label, W - PAD - 4 - lw, y + 2, "top")
     end
     y = y + h + 4
+    -- paper: the next step's operation goes right under this line
+    if paper and l and nxt and nxt.change and splitEq(nxt[2]) then y = opRow(nxt.change, y - 3) + 4 end
     end
     if S.explain and s.why then
       y = T.para(gc, (s.why:gsub("%^2", "\194\178"):gsub("%^3", "\194\179")), x0 + 4, y - 1, avail - 4, T.dim(acc, 0.85), f.small, "i", f.small + 3) + 2
     end
-    T.col(gc, T.LINE); gc:fillRect(x0, y - 2, avail, 1)
+    if not chain then T.col(gc, T.LINE); gc:fillRect(x0, y - 2, avail, 1) end
     y = y + 2
   end
   if S.one and S.shown < #v.steps then
