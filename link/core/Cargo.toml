@@ -16,6 +16,10 @@ crc32fast = "1"
 rusb = "0.6"
 serde.workspace = true
 serde_json.workspace = true
+ureq = { version = "2", features = ["json"] }
 
 [features]
 mock = []
+
+[dev-dependencies]
+solvr-link-core = { path = ".", features = ["mock"] }
