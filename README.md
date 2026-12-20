@@ -1,8 +1,16 @@
 # Solvr
 
+[![CI](https://github.com/TheGeneral4757/solvr/actions/workflows/ci.yml/badge.svg)](https://github.com/TheGeneral4757/solvr/actions/workflows/ci.yml)
+
 A step-by-step math solver for the **TI-Nspire CX II CAS**. Type a problem the way the worksheet writes it, or pick it from a menu and fill in boxes with the number keys. Solvr gives the answer in the form the question asks for, and shows the work the way you would write it on paper, with a plain-English reason for every step.
 
-By James Thiessen ([TheGeneral4757](https://github.com/TheGeneral4757)). Licensed under GPL-3.0.
+By James Thiessen ([TheGeneral4757](https://github.com/TheGeneral4757)).
+
+## Screenshots
+
+| Home | Steps | Teach | About |
+|---|---|---|---|
+| ![Home screen](docs/img/home.png) | ![Quadratic formula steps](docs/img/steps.png) | ![Teach page](docs/img/teach.png) | ![About screen](docs/img/about.png) |
 
 ## What it does
 
@@ -42,6 +50,10 @@ By James Thiessen ([TheGeneral4757](https://github.com/TheGeneral4757)). License
 
 **Calculator page (optional):** with Solvr open, press `ctrl` + `doc` and pick Calculator. Then save. You can then flip between Solvr and a normal calculator with `ctrl` + left/right.
 
+### solvr-link (optional PC tool)
+
+Backs up and restores Solvr's saved data, sends notes, and installs or updates `Solvr.tns` over USB. Linux tarball, AUR package `solvr-link` and Windows zip are on the [releases page](../../releases/latest). Packaging details: [packaging/README.md](packaging/README.md).
+
 ## Quick start
 
 | You want | Do this |
@@ -53,6 +65,26 @@ By James Thiessen ([TheGeneral4757](https://github.com/TheGeneral4757)). License
 | Learn it | `5` on the answer. |
 
 All keys are in [docs/keys.md](docs/keys.md). On the calculator, `?` shows help for the screen you're on.
+
+## solvr-link
+
+A Rust CLI (`solvr-link`) for a USB-connected calculator. Every command takes `--json`.
+
+| Command | Does |
+|---|---|
+| `info`, `ls`, `state` | calculator info, file list, Solvr's saved state |
+| `backup`, `backups`, `restore` | save, list and put back Solvr's data |
+| `send-note`, `send`, `sent` | send a note or a file; list what was sent |
+| `install`, `update [--check]` | install `Solvr.tns`; update it from GitHub releases |
+| `log`, `about`, `credits` | tool log, version, credits |
+
+`solvr-link-mcp` is an MCP server over stdio for the same functions. Example Claude Code config (`.mcp.json`):
+
+```json
+{ "mcpServers": { "solvr-link": { "command": "solvr-link-mcp" } } }
+```
+
+Build and test: `cd link && cargo test`. Tests that need local calculator-saved files skip unless `SOLVR_LOCAL_FIXTURES` points at them.
 
 ## Settings
 
@@ -77,8 +109,14 @@ lua5.1 tools/catalog.lua   # refresh docs/solver-catalog.md
 - [docs/keys.md](docs/keys.md): every key.
 - [CHANGELOG.md](CHANGELOG.md)
 
-CI runs `./check.sh` on every push and pull request. Pushing a `v*` tag builds `Solvr.tns` and attaches it to a GitHub release, with notes from the changelog.
+See [CONTRIBUTING.md](CONTRIBUTING.md). CI runs `./check.sh` and `cargo test` on every push and pull request. Pushing a `v*` tag builds `Solvr.tns` and attaches it to a GitHub release, with notes from the changelog.
 
-## License
+## Credits and legal
 
-Copyright (c) 2026 James Thiessen (TheGeneral4757). Released under the GNU General Public License v3.0. See [LICENSE](LICENSE).
+By James Thiessen (TheGeneral4757).
+
+Copyright © 2026 James Thiessen. GPL-3.0, no warranty. See [LICENSE](LICENSE).
+
+Credits: [Luna](https://github.com/ndless-nspire/Luna) by Olivier Armand (MPL 1.1) packages the `.tns`; libnspire talks to the calculator over USB.
+
+Not affiliated with Texas Instruments. TI-Nspire is a trademark of Texas Instruments.
