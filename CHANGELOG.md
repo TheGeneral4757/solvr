@@ -2,6 +2,21 @@
 
 All notable changes to Solvr. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions: [SemVer](https://semver.org/).
 
+## [3.0.0] - 2026-12-19
+### Added
+- solvr-link, a PC tool for the calculator over USB: info, list files, read saved data, back up and restore, send notes and files, install and update. Every command takes `--json`. Linux and Windows builds come with each release, plus an AUR package.
+- solvr-link-mcp: an MCP server so Claude can read your history, send notes and back up the calculator. Deleting, restoring and installing ask first.
+- Updates that keep your data: installing a new Solvr.tns carries over history, settings, memory and the Inbox. The old copy goes to /backup and a failed install is rolled back.
+- Backup on plug-in (Linux): a udev rule and a user service back up Solvr.tns when the calculator is plugged in and show a notification. Unchanged files are not copied again.
+- Inbox: notes and problems sent from the PC, with a "new" count on the home screen.
+- About shows the last backup, saved data size and room left, plus License and Credits pages (keys 1 and 2).
+- Update notice when the PC finds a newer release.
+- Closing the document after a change asks "Save changes?".
+### Changed
+- Saved data format v3 (v2 documents open as before).
+- `./deploy.sh` installs with solvr-link, so the calculator keeps its data.
+- Repo ready to go public: README screenshots, install guide, CONTRIBUTING, issue and PR templates. CI also runs the solvr-link tests.
+
 ## [2.1.0] - 2026-12-19
 ### Added
 - Stats group on key 0: linear regression with short steps, a sums table (x, y, xy, x², y²), residuals and predictions. Points go in a two-column grid.

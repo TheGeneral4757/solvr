@@ -18,9 +18,9 @@ The plan is a few big releases. Link comes first because notes, docs, stats and 
 
 | Release | When | Contents |
 |---|---|---|
-| **v2.1 Regression and paper work** | Started 2026-12-19 | Stats group (key 0) with linear regression and a grid editor, rounding everywhere, paper-style work, smart box hint, smart line in forms, verb picker in the menu |
-| **v3.0 Link** | Next | solvr-link core, CLI (JSON) and MCP server; updates that keep your data; backup on plug-in; activity log; calc-side storage, Inbox, update notice, last backup; repo goes public |
-| **v3.1 Subjects and notes** | After 3.0 | Subject bar, notes (hybrid), doc viewer .tns, study stats, more regression types, solver upgrades, focus view in paper mode, light theme and subject colors |
+| **v2.1 Regression and paper work** | Released 2026-12-19 | Stats group (key 0) with linear regression and a grid editor, rounding everywhere, paper-style work, smart box hint, smart line in forms, verb picker in the menu |
+| **v3.0 Link** | Released 2026-12-19 | solvr-link core, CLI (JSON) and MCP server; updates that keep your data; backup on plug-in; activity log; calc-side storage, Inbox, update notice, last backup; repo goes public |
+| **v3.1 Subjects and notes** | Next | Subject bar, notes (hybrid), doc viewer .tns, study stats, more regression types, solver upgrades, focus view in paper mode, light theme and subject colors |
 | **v3.2 Science** | After 3.1 | Science subject: number system, sig fig tool, Chem, Bio, Physics |
 | **v3.3 Earth and Computer** | After 3.2 | Earth cards, astronomy, geologic time, ecology, half-life; base conversion, data units, Boolean algebra, networking |
 | **v3.4 GUI and packs** | After 3.3 | Tauri GUI, subject packs, slide/OCR conversion |

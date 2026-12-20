@@ -1463,7 +1463,7 @@ dependencies = [
 
 [[package]]
 name = "solvr-link-cli"
-version = "0.1.0"
+version = "3.0.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -1476,7 +1476,7 @@ dependencies = [
 
 [[package]]
 name = "solvr-link-core"
-version = "0.1.0"
+version = "3.0.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -1494,7 +1494,7 @@ dependencies = [
 
 [[package]]
 name = "solvr-link-mcp"
-version = "0.1.0"
+version = "3.0.0"
 dependencies = [
  "anyhow",
  "rmcp",
