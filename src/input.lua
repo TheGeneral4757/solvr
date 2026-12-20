@@ -223,7 +223,7 @@ function M.read(raw)
   -- trig and log functions aren't supported: say so instead of dropping the word
   local fn = s:match("%f[%a](sin)%f[%A]") or s:match("%f[%a](cos)%f[%A]") or s:match("%f[%a](tan)%f[%A]")
     or s:match("%f[%a](log)%f[%A]") or s:match("%f[%a](ln)%f[%A]")
-  if fn then ctx.unsupported = fn; ctx.errors[#ctx.errors + 1] = fn .. " isn't supported yet" end
+  if fn and not s:find("reg") then ctx.unsupported = fn; ctx.errors[#ctx.errors + 1] = fn .. " isn't supported yet" end
 
   -- drop leftover words and punctuation
   s = s:gsub("%a%a%a+", function() wordy = true; return " " end)

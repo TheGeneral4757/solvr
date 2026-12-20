@@ -99,6 +99,10 @@ On the calculator, press the group's digit on the home screen, then the solver's
 | Key | Solver | Type in the box | Formulas (key 3) |
 |---|---|---|---|
 | 1 | Linear regression (best-fit line) | `reg (1,2) (2,4) (3,7)` | Slope: m = (nΣxy - ΣxΣy)/(nΣx^2 - (Σx)^2); Intercept: b = mean y - m(mean x); r = (nΣxy - ΣxΣy)/√((nΣx^2 - (Σx)^2)(nΣy^2 - (Σy)^2)); Residual = y - predicted y |
+| 2 | Power regression (y = a*x^b) | `powreg (1,2) (2,6) (3,11)` | y = a*x^b; X = ln x, Y = ln y: Y = ln a + b*X; a = e^(intercept), b = slope |
+| 3 | Log regression (y = a + b*ln x) | `lnreg (1,1) (2,3) (4,5) (8,6)` | y = a + b*ln x; X = ln x: y = a + b*X; a = intercept, b = slope |
+| 4 | Exponential regression (y = a*b^x) | `expreg (0,2) (1,6) (2,17)` | y = a*b^x; Y = ln y is a line: Y = ln a + (ln b)x; a = e^(intercept), b = e^(slope) |
+| 5 | Quadratic regression (parabola) | `quadreg (1,2) (2,5) (3,12) (4,25)` | y = ax^2 + bx + c; Σy = aΣx^2 + bΣx + cn; Σxy = aΣx^3 + bΣx^2 + cΣx; Σx^2y = aΣx^4 + bΣx^3 + cΣx^2; R^2 = 1 - SSres/SStot |
 
 ## Word problems
 
