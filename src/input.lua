@@ -224,6 +224,9 @@ function M.read(raw)
   -- trig and log functions aren't supported: say so instead of dropping the word
   local fn = s:match("%f[%a](sin)%f[%A]") or s:match("%f[%a](cos)%f[%A]") or s:match("%f[%a](tan)%f[%A]")
     or s:match("%f[%a](log)%f[%A]") or s:match("%f[%a](ln)%f[%A]")
+  -- case-checked on the typed text: "CoS" is cobalt sulfide, not cos
+  if fn and not raw:lower():find("%f[%a]" .. fn .. "%f[%A]") then fn = nil end
+  if fn and not raw:find("%f[%a]" .. fn .. "%f[%A]") and not raw:find("%f[%a]" .. fn:upper() .. "%f[%A]") then fn = nil end
   if fn and not s:find("reg") then ctx.unsupported = fn; ctx.errors[#ctx.errors + 1] = fn .. " isn't supported yet" end
 
   -- drop leftover words and punctuation

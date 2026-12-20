@@ -125,6 +125,38 @@ On the calculator, press the group's digit on the home screen, then the solver's
 | 2 | Sig figs | `sig figs 0.004050` | Nonzero digits count; Zeros between digits count; Leading zeros don't count; Trailing zeros count only with a decimal point; x and /: fewest sig figs; + and -: fewest decimal places |
 | 3 | Scientific notation (also in Exponents & radicals) | `sci 0.000520` | a * 10^n with 1 <= a < 10; Big numbers: n > 0. Small numbers: n < 0; Move the point n places |
 | 4 | Unit conversion (also in Physics) | `5.0 km to m` | Multiply by a factor equal to 1: (new unit)/(old unit); Old units cancel; F = 9/5 C + 32, K = C + 273.15 |
+| 5 | Element look-up | `element Fe` | Z = protons = electrons (neutral); Molar mass = g per mol of atoms; Group = column, period = row |
+| 6 | Electron configuration | `config Fe` | Order: 1s 2s 2p 3s 3p 4s 3d 4p 5s 4d 5p 6s 4f 5d 6p 7s 5f 6d 7p; s holds 2, p 6, d 10, f 14; Hund: one electron per orbital first; Cations lose the highest shell first |
+| 7 | Molar mass | `molar mass Ca(OH)2` | M = sum of (count x atomic mass); Units: g/mol; Hydrate: add the water too |
+| 8 | Percent composition | `percent composition H2O` | % of element = (count x mass)/M x 100; The percents add to 100 |
+| 9 | Mole conversions | `36.0 g H2O to mol` | n = m / M (mol = g / molar mass); N = n * 6.022 * 10^23; Go through moles: g <-> mol <-> particles |
+| 0 | Name a compound | `name FeCl3` | Ionic: metal name + anion name; Metals with several charges get a Roman numeral; Covalent: prefixes mono di tri tetra penta hexa hepta octa nona deca; No mono on the first element |
+| arrows | Write a formula | `formula aluminum sulfate` | Cation charge -> anion subscript, anion charge -> cation subscript; Reduce to the smallest whole numbers; Brackets around a polyatomic ion that needs a subscript |
+| arrows | Polyatomic ions (card) |  |  |
+| arrows | Ion charges (card) |  |  |
+
+## 2 Bio
+
+| Key | Solver | Type in the box | Formulas (key 3) |
+|---|---|---|---|
+| 1 | Punnett square | `Aa x Aa` | Gamete: one allele of each gene; Two genes: FOIL (first, outer, inner, last); Each box: one gamete from each parent; Chance = boxes you want / all boxes; Aa x Aa: 1 AA : 2 Aa : 1 aa, 3 dominant : 1 recessive; AaBb x AaBb: 9 : 3 : 3 : 1; Sex-linked: dad passes Y to sons, X to daughters |
+| 2 | Organelles (card) |  |  |
+| 3 | Cell types (card) |  |  |
+| 4 | Mitosis stages (card) |  |  |
+| 5 | Meiosis stages (card) |  |  |
+| 6 | Mitosis vs meiosis (card) |  |  |
+| 7 | Photosynthesis (card) |  |  |
+| 8 | Cellular respiration (card) |  |  |
+| 9 | DNA and protein synthesis (card) |  |  |
+| 0 | Body systems: move and protect (card) |  |  |
+| arrows | Body systems: flow and fuel (card) |  |  |
+| arrows | Taxonomy (card) |  |  |
+| arrows | Genetics terms (card) |  |  |
+| arrows | Ecology terms (card) |  |  |
+| arrows | Bio vocab A-C (card) |  |  |
+| arrows | Bio vocab D-J (card) |  |  |
+| arrows | Bio vocab L-P (card) |  |  |
+| arrows | Bio vocab R-Z (card) |  |  |
 
 ## 3 Physics
 

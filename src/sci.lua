@@ -236,7 +236,8 @@ X.const = {
 local UNITCH = "[%a\194\176\206\169\194\181\206\188/%*%^%-%d%(%)]"
 function X.quantities(raw)
   local s = raw:gsub("\226\136\146", "-"):gsub(EE, "e"):gsub("\195\151", "x")
-  s = s:gsub("(%d)%s*[x%*]%s*10%s*%^%s*%(?%s*([%+%-]?%d+)%s*%)?", "%1e%2"):gsub("(%d)E([%+%-]?%d)", "%1e%2")
+  s = s:gsub("(%d)%s*[x%*]%s*10%s*%^%s*%(%s*([%+%-]?%d+)%s*%)", "%1e%2"):gsub("(%d)%s*[x%*]%s*10%s*%^%s*([%+%-]?%d+)", "%1e%2")
+  s = s:gsub("(%d)E([%+%-]?%d)", "%1e%2")
   local out, pos = {}, 1
   while true do
     local a, b = s:find("[%+%-]?%d*%.?%d+", pos)

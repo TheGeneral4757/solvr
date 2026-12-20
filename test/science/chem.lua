@@ -205,8 +205,7 @@ for _, c in ipairs(CATS2) do
     local name = c .. " " .. a
     local f = try("formula " .. name)
     ok(f ~= nil, "formula " .. name .. " gives " .. tostring(f))
-    -- the input reader takes "CoS..." for the cos function (input.lua), so a Co + S formula can't be typed
-    if f and not f:find("CoS") then
+    if f then
       local back = try("name " .. f)
       ok(back == name, name .. " -> " .. f .. " -> " .. tostring(back))
       local cnt = CD.parse(f)
