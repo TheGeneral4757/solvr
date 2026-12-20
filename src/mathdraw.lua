@@ -33,11 +33,19 @@ local function tokens(s)
     local num = s:match("^%d+%.?%d*", i)
     local sp = s:match("^ +", i)
     local word = s:match("^%a%a+", i)
+    -- chemical formulas: "CO2", "NaCl2" split at each capital when a count follows
+    if word and word:match("^%u") and word:sub(2):find("%u") and s:match("^%a+%d", i) then
+      word = word:match("^%u%l") or nil
+    end
     local sub = s:match("^%a%d+", i)
+    local esub = s:match("^%u%l%d+", i) -- element symbol + count: Fe2O3
+    local nxt = sub and s:sub(i + #sub, i + #sub) or ""
     if sp then t[#t + 1] = { k = "sp", s = sp, p = i }; i = i + #sp
     elseif num then t[#t + 1] = { k = "num", s = num, p = i }; i = i + #num
-    elseif sub and not s:sub(i - 1, i - 1):match("%a") and not s:sub(i + #sub, i + #sub):match("[%w%.]") then
+    elseif sub and (not s:sub(i - 1, i - 1):match("%a") or sub:match("^%u")) and not nxt:match("[%l%d%.]") and (not nxt:match("%u") or sub:match("^%u")) then
       t[#t + 1] = { k = "sub", s = sub:sub(1, 1), sub = sub:sub(2), p = i }; i = i + #sub
+    elseif esub and not s:sub(i + #esub, i + #esub):match("[%l%d%.]") then
+      t[#t + 1] = { k = "sub", s = esub:sub(1, 2), sub = esub:sub(3), p = i }; i = i + #esub
     elseif word then t[#t + 1] = { k = "word", s = word, p = i }; i = i + #word
     elseif c:match("%a") then t[#t + 1] = { k = "var", s = c, p = i }; i = i + 1
     else
