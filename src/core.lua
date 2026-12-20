@@ -4,24 +4,38 @@ local P = req("poly")
 local fmt = req("fmt")
 local C = { solvers = {}, groups = {}, VERSION = "3.0.0" }
 
--- Home menu groups: digit key, name, accent color.
-local GROUPS = {
-  { key = "1", name = "Lines", color = { 78, 161, 255 } },
-  { key = "2", name = "Equations", color = { 76, 208, 138 } },
-  { key = "3", name = "Inequalities", color = { 60, 198, 198 } },
-  { key = "4", name = "Systems", color = { 255, 159, 67 } },
-  { key = "5", name = "Quadratics", color = { 183, 132, 247 } },
-  { key = "6", name = "Polynomials", color = { 255, 111, 174 } },
-  { key = "7", name = "Rational", color = { 245, 197, 66 } },
-  { key = "8", name = "Exponents & radicals", color = { 255, 107, 107 } },
-  { key = "9", name = "Functions", color = { 163, 214, 92 } },
-  { key = "0", name = "Stats", color = { 120, 200, 230 } },
-  { key = "", name = "Word problems", color = { 217, 179, 140 } }, -- menu only
+-- Subjects on the home screen: name, accent color, groups. A group is: digit key, name, accent color.
+-- C.groups stays one flat list (and name lookup) over every subject; group.subject is its subject's index.
+local SUBJECTS = {
+  { name = "Math", color = { 78, 161, 255 }, groups = {
+    { key = "1", name = "Lines", color = { 78, 161, 255 } },
+    { key = "2", name = "Equations", color = { 76, 208, 138 } },
+    { key = "3", name = "Inequalities", color = { 60, 198, 198 } },
+    { key = "4", name = "Systems", color = { 255, 159, 67 } },
+    { key = "5", name = "Quadratics", color = { 183, 132, 247 } },
+    { key = "6", name = "Polynomials", color = { 255, 111, 174 } },
+    { key = "7", name = "Rational", color = { 245, 197, 66 } },
+    { key = "8", name = "Exponents & radicals", color = { 255, 107, 107 } },
+    { key = "9", name = "Functions", color = { 163, 214, 92 } },
+    { key = "0", name = "Statistics", color = { 120, 200, 230 } },
+    { key = "", name = "Word problems", color = { 217, 179, 140 } }, -- menu only
+  } },
+  { name = "Science", color = { 76, 208, 138 }, groups = {
+    { key = "1", name = "Chem", color = { 76, 208, 138 } },
+    { key = "2", name = "Bio", color = { 163, 214, 92 } },
+    { key = "3", name = "Physics", color = { 60, 198, 198 } },
+  } },
+  { name = "Earth", color = { 255, 159, 67 }, groups = {} },
+  { name = "Computer", color = { 183, 132, 247 }, groups = {} },
+  { name = "Notes", color = { 245, 197, 66 }, groups = {} }, -- drawn by screens.notes_home
 }
-for i, g in ipairs(GROUPS) do
-  g.list = {}
-  C.groups[i] = g
-  C.groups[g.name] = g
+C.subjects = SUBJECTS
+for si, sub in ipairs(SUBJECTS) do
+  for _, g in ipairs(sub.groups) do
+    g.list, g.subject = {}, si
+    C.groups[#C.groups + 1] = g
+    C.groups[g.name] = g
+  end
 end
 
 -- Register a solver:

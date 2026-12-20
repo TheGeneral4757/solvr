@@ -26,6 +26,7 @@ Rules:
 | `forms` | table solver id -> table | calc | Last form values (strings/numbers). The regression grid is one string `"1,2;2,4"` |
 | `lastAnswer` | string | calc | `ans` |
 | `places` | table solver id -> number | calc | Per-solver decimal places override (1..8) |
+| `subject` | string | calc | Last home subject: `Math`, `Science`, `Earth`, `Computer` or `Notes`. Unknown or missing = `Math` |
 | `inbox` | list of Inbox items | PC adds, calc sets `opened` | What solvr-link sent |
 | `link` | table | PC | See Link below |
 
@@ -45,6 +46,7 @@ Every value is an option index (1-based) into the Settings screen list, except `
 | `places` | Auto, 0, 1, 2, 3, 4, 5, 6 |
 | `work` | Paper, Compact |
 | `arith` | Hide, Show |
+| `theme` | Dark, Light (missing = Dark) |
 
 ## Inbox item
 

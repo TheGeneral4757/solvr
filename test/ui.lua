@@ -214,8 +214,37 @@ home()
 if #menu > 12 then fails = fails + 1; print("MENU too many top-level entries: " .. #menu) end
 for _, g in ipairs(menu) do if #g - 1 > 11 then fails = fails + 1; print("MENU " .. g[1] .. " has " .. (#g - 1) .. " items") end end
 -- By task opens a digit-picked list of that verb's solvers
-for _, g in ipairs(menu) do if g[1] == "Solvr" then g[2][2]() end end
-expect(paint(), "Factor"); key("charIn", "3"); expect(paint(), "Factor"); key("charIn", "1"); paint(); home()
+home(); key("charIn", "."); expect(paint(), "Factor"); key("charIn", "3"); expect(paint(), "Factor"); key("charIn", "1"); paint(); home()
+
+-- subjects: left/right switches when the box is empty, digits open that subject's groups, remembered in state
+home(); on.restore({ subject = "Math", settings = { theme = 1 } })
+expect(paint(), "Computer"); expect(paint(), "By task")
+key("arrowKey", "right"); expect(paint(), "Chem"); expect(paint(), "Physics")
+key("charIn", "3"); expect(paint(), "Nothing here yet"); key("escapeKey")
+key("arrowKey", "right"); expect(paint(), "No Earth tools yet")
+key("arrowKey", "right"); key("arrowKey", "right"); expect(paint(), "No notes yet")
+assert(on.save().subject == "Notes", "subject not saved")
+key("arrowKey", "right"); expect(paint(), "Lines") -- wraps to Math
+key("arrowKey", "left"); expect(paint(), "No notes yet"); key("arrowKey", "left"); key("arrowKey", "left"); key("arrowKey", "left")
+on.restore({ subject = "Science" }); expect(paint(), "Bio"); on.restore({ subject = "nope" }); expect(paint(), "Bio")
+on.restore({ v = 2 }); key("arrowKey", "left"); expect(paint(), "Lines")
+-- typing keeps the arrows for the cursor; a non-empty box does not switch subjects
+key("tabKey"); typeText("x+1"); key("arrowKey", "left"); expect(paint(), "x+1"); key("clearKey"); key("escapeKey")
+-- search covers every subject: the menu lists each group that has solvers; by task is on home
+for _, g in ipairs(menu) do assert(g[1] ~= "By task", "By task still in the native menu") end
+home(); key("charIn", "."); key("charIn", "3"); expect(paint(), "Factor"); home()
+-- light theme: every main screen paints, the setting is saved and restored
+on.restore({ settings = { theme = 2 } }); assert(on.save().settings.theme == 2)
+for sub = 1, 5 do
+  key("arrowKey", "right"); paint(); key("charIn", "1"); paint(); key("escapeKey")
+end
+key("tabKey"); typeText("x^2-4x+1=0"); key("enterKey"); key("enterKey"); key("charIn", "1"); paint(); home()
+for _, g in ipairs(menu) do if g[1] == "Solvr" then for i = 2, #g do if g[i][1] == "About" then g[i][2]() end end end end
+expect(paint(), "James Thiessen"); home()
+on.restore({ settings = { theme = 1 } }); paint()
+-- splash: any key skips it
+on.construction(); expect(paint(), "James Thiessen"); key("arrowKey", "up"); expect(paint(), "Lines")
+on.construction(); key("tabKey"); expect(paint(), "Lines")
 
 -- state v3: save layout, v2 loads, round trip, garbage ignored
 home()
