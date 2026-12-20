@@ -70,17 +70,22 @@ jobs:
       # libusb comes from msys2 (rusb 0.6 bundled copy fails to unpack on Windows); the DLL ships in the zip.
       - uses: msys2/setup-msys2@v2
         with:
-          msystem: MINGW64
-          install: mingw-w64-x86_64-gcc mingw-w64-x86_64-libusb mingw-w64-x86_64-pkgconf
+          msystem: UCRT64
+          install: mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-libusb mingw-w64-ucrt-x86_64-pkgconf
           path-type: inherit
-      - run: rustup target add x86_64-pc-windows-gnu
+      # GNU host too: libusb1-sys build.rs picks vcpkg (not pkg-config) when the host is MSVC
+      - run: rustup default stable-x86_64-pc-windows-gnu
       - name: Build
         shell: msys2 {0}
         run: |
           cd link
+          # libnspire-sys cx2.cpp and devinfo.h have MSVC-only _WIN32 branches (__pragma, own gettimeofday) that fail under MinGW; use its POSIX branch
+          cargo fetch --target x86_64-pc-windows-gnu
+          src="$(dirname "$(which cargo)")"/../registry/src/*/libnspire-sys-*/libnspire/src
+          sed -i '0,/#ifdef _WIN32/s//#if 0/' $src/cx2.cpp $src/services/devinfo.h
           cargo build --release --target x86_64-pc-windows-gnu
           objdump -p target/x86_64-pc-windows-gnu/release/solvr-link.exe | grep "DLL Name"
-          cp /mingw64/bin/libusb-1.0.dll target/x86_64-pc-windows-gnu/release/
+          cp /ucrt64/bin/libusb-1.0.dll target/x86_64-pc-windows-gnu/release/
       - name: Package
         run: |
           d=solvr-link-windows-x86_64
