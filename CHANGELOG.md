@@ -2,6 +2,23 @@
 
 All notable changes to Solvr. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions: [SemVer](https://semver.org/).
 
+## [3.1.0] - 2026-12-20
+### Added
+- Subject bar on the home screen: Math, Science, Earth, Computer, Notes. Left/right switches subject, digits open its groups, and the last subject is remembered. Science, Earth and Computer tools arrive in 3.2 and 3.3.
+- Notes: folders by subject, a reader with headings, lists, bold and links that open solvers, pinned notes, search, formula sheets and one-line quick notes. `solvr-link notes sync` keeps them in step with a Markdown folder on the PC. Quick notes from the calc land in that folder.
+- Document viewer: `solvr-link doc file.pdf` turns a PDF into its own viewer .tns (page, zoom, pan, text view). Big documents are split into parts. When space runs out it lists what it would remove and asks first.
+- Regression: quadratic, exponential, power and log, with the same grid, rounding and predictions as linear.
+- Graphs of absolute value, exponential and rational functions, with asymptotes and holes.
+- Different-base exponential equations such as `3^x=20` and `2^(x+1)=5^x`, solved with logs.
+- Focus step mode: finished steps fold, a "3 of 7" counter moves with the arrows, and enter opens a step's full reasoning.
+- Study stats: what you solved, by topic and week (About, key 3). solvr-link and Claude can read them.
+- Light theme and an accent color per subject (Settings).
+- Splash logo. About shows the logo, credits and license.
+- New solvr-link commands and MCP tools: `doc`/`send_document`, `notes`/`notes_list`/`notes_send`/`notes_sync`, `stats`/`study_stats`.
+### Changed
+- The Stats group is now Statistics.
+- "By task" moved back into the app (`.` on the Math home screen). The native Solvr menu is smaller.
+
 ## [3.0.0] - 2026-12-19
 ### Added
 - solvr-link, a PC tool for the calculator over USB: info, list files, read saved data, back up and restore, send notes and files, install and update. Every command takes `--json`. Linux and Windows builds come with each release, plus an AUR package.

@@ -133,6 +133,8 @@ Name may change. Rust workspace: one `core` library and its front ends. Every fe
 
 ## v3.1 Subjects and notes (calculator)
 
+Built 2026-12-20 (on main, not tagged). Waits on James's real-calc test, mainly: the document viewer's image strings and size limits, `os.time()` for weekly study stats, and the light theme on the real screen. Not built: italics/tables in notes, slides in the viewer (LibreOffice add-on, v3.4).
+
 ### Subject bar
 - Home screen subjects (decided 2026-12-19): Math, Science, Earth, Computer, Notes. Science holds Chem, Bio and Physics as groups inside it. Left/right switches when the box is empty or not focused. Digits open that subject's groups. The last subject is remembered.
 - `C.groups` becomes per subject in `src/core.lua`. Math keeps today's 10 groups. Search in the menu covers every subject.

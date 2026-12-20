@@ -2,7 +2,7 @@
 local F = req("frac")
 local P = req("poly")
 local fmt = req("fmt")
-local C = { solvers = {}, groups = {}, VERSION = "3.0.0" }
+local C = { solvers = {}, groups = {}, VERSION = "3.1.0" }
 
 -- Subjects on the home screen: name, accent color, groups. A group is: digit key, name, accent color.
 -- C.groups stays one flat list (and name lookup) over every subject; group.subject is its subject's index.
