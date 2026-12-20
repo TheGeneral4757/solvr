@@ -257,3 +257,6 @@ for _, k in ipairs(KEYS) do
   lines[#lines + 1] = "- **" .. k .. "** " .. c[3] .. ": " .. X.show(c[1], 4) .. (c[2] ~= "" and (" " .. c[2]) or "")
 end
 C.card { id = "card-constants", group = "Physics", name = "Constants", body = table.concat(lines, "\n") }
+
+-- Periodic table: a screen (src/ptable.lua), first in the Chem list.
+table.insert(C.groups.Chem.list, 1, { id = "ptable", name = "Periodic table", screen = "ptable", group = "Chem" })

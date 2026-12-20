@@ -229,6 +229,11 @@ home(); key("charIn", "."); expect(paint(), "Factor"); key("charIn", "3"); expec
 home(); on.restore({ subject = "Math", settings = { theme = 1 } })
 expect(paint(), "Computer"); expect(paint(), "By task")
 key("arrowKey", "right"); expect(paint(), "Chem"); expect(paint(), "Physics")
+key("charIn", "1"); expect(paint(), "Periodic table"); expect(key("charIn", "1"), "Iron")
+expect(key("arrowKey", "right"), "Cobalt"); key("arrowKey", "up"); key("arrowKey", "down"); key("arrowKey", "down"); key("arrowKey", "down")
+for _ = 1, 20 do key("arrowKey", "left") end; for _ = 1, 9 do key("arrowKey", "down") end; for _ = 1, 9 do key("arrowKey", "up") end
+for v = 1, 8 do key("charIn", tostring(v)) end; key("tabKey"); key("charIn", "?"); key("escapeKey")
+key("enterKey"); key("escapeKey"); expect(paint(), "Periodic table"); key("escapeKey"); expect(paint(), "Sig figs"); key("escapeKey")
 key("charIn", "3"); expect(paint(), "Unit conversion")
 key("charIn", "4"); expect(paint(), "light:"); key("tabKey"); expect(paint(), "card"); key("escapeKey"); expect(paint(), "Unit conversion"); key("escapeKey")
 key("arrowKey", "right"); expect(paint(), "No Earth tools yet")

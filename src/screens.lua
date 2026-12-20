@@ -1056,6 +1056,7 @@ HELP.reason = { tip = "One step, explained.", keys = { { "left/right", "other st
 HELP.steps = HELP.result
 HELP.formula = HELP.result
 HELP.notes = req("notes").help
+HELP.ptable = req("ptable").help
 
 local function help(gc)
   local prev = S.stack[#S.stack]
@@ -1088,6 +1089,7 @@ local SCREENS = {
   splash = splash, home = home, group = group, form = form, pick = pick, result = result, steps = steps,
   reason = reason, stats = stats, graph = graph, formula = formula, teach = teach, compare = compare, settings = settings, about = about,
   notes = function(gc) req("notes").paint(gc) end,
+  ptable = function(gc) req("ptable").paint(gc) end,
   news = news, license = license, credits = credits, inbox = inbox, inboxItem = inboxItem, help = help, guide = guide,
 }
 

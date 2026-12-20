@@ -126,5 +126,11 @@ k("arrowKey", "down"); k("arrowKey", "down"); shot("64-notes-read-scrolled")
 home(); typ("9"); typ("finish lab report by Friday"); shot("65-notes-quick")
 home(); typ("8"); typ("lab"); shot("66-notes-search")
 home(); on.restore({ subject = "Math" })
+-- science: subject home, Chem list, periodic table views, a card
+home(); on.restore({ subject = "Science" }); home(); shot("70-science-home")
+typ("1"); shot("71-chem-group")
+typ("1"); shot("72-ptable"); typ("2"); shot("73-ptable-en"); typ("7"); for _ = 1, 8 do k("arrowKey", "right") end; shot("74-ptable-state")
+k("escapeKey"); k("escapeKey"); typ("3"); for _ = 1, 3 do k("arrowKey", "down") end; shot("75-physics-group")
+home(); on.restore({ subject = "Math" })
 if S then for line in S:gmatch("[^;]+") do solve(line); shot("x-" .. line:gsub("[^%w]", "_")); k("enterKey"); typ("1"); shot("x-" .. line:gsub("[^%w]", "_") .. "-steps") end end
 out:close()

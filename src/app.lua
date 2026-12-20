@@ -7,6 +7,7 @@ local TE = req("teach")
 local CM = req("compare")
 local MD = req("mathdraw")
 local N = req("notes")
+local PT = req("ptable")
 local SC = req("screens")
 local S = req("state")
 local ST = req("study")
@@ -267,7 +268,8 @@ local openSolver
 -- A list row is a solver, or a verb's list inside "By task".
 local function openItem(it)
   if it.list then S.group, S.gsel = it, 1; go("group")
-  elseif it.card then S.openNotes(it.id) else openSolver(it) end
+  elseif it.card then S.openNotes(it.id)
+  elseif it.screen then push(it.screen) else openSolver(it) end
 end
 
 local gridEnter, gridCommit -- grid form (two-column table), defined after formMove
@@ -450,14 +452,15 @@ local function openInbox(sel)
   push("inboxItem")
 end
 
-local OVERLAY = { help = 1, guide = 1, formula = 1, graph = 1, teach = 1, compare = 1, settings = 1, about = 1, news = 1, inbox = 1, inboxItem = 1, license = 1, credits = 1, notes = 1, reason = 1, stats = 1 }
+local OVERLAY = { help = 1, guide = 1, formula = 1, graph = 1, teach = 1, compare = 1, settings = 1, about = 1, news = 1, inbox = 1, inboxItem = 1, license = 1, credits = 1, notes = 1, ptable = 1, reason = 1, stats = 1 }
 local function back()
   local m = S.mode
   if m == "notes" and N.back() then return end
   if OVERLAY[m] then pop()
   elseif m == "steps" then go("result")
   elseif m == "result" then
-    if S.origin and S.origin.kind == "form" and S.form then go("form")
+    if S.origin and S.origin.kind == "ptable" then S.origin = nil; go("ptable")
+    elseif S.origin and S.origin.kind == "form" and S.form then go("form")
     else go("home") end
   elseif m == "form" then go(S.group and "group" or "home")
   elseif m == "group" or m == "pick" then go("home")
@@ -716,6 +719,7 @@ function on.charIn(ch)
   elseif m == "about" then
     if ch == "1" then push("license") elseif ch == "2" then push("credits") elseif ch == "3" then push("stats") end
   elseif m == "notes" then N.char(ch)
+  elseif m == "ptable" then if ch == "?" then push("help") else PT.char(ch) end
   elseif m == "inbox" then
     local n = tonumber(ch)
     if n and n >= 1 and S.inbox[n] then openInbox(n) end
@@ -771,6 +775,7 @@ function on.enterKey()
   elseif m == "settings" then settingCycle(SETTINGS[S.ssel], 1)
   elseif m == "about" then push("news")
   elseif m == "notes" then N.enter()
+  elseif m == "ptable" then if solveText("element " .. PT.selected().sym, nil) then S.origin = { kind = "ptable" } end
   elseif m == "inbox" then openInbox(S.isel)
   elseif m == "help" then S.mode = "guide"; S.scroll = 0
   end
@@ -798,6 +803,7 @@ function on.tabKey()
       if S.form then formMove(#c.solver.form.fields - 1) end
     else S.focus = not S.focus; S.rsel = 0 end
   elseif m == "notes" then N.tab()
+  elseif m == "ptable" then PT.tab()
   elseif m == "form" then if not formMove(1) then formMove(1 - S.form.idx) end
   elseif m == "result" or m == "steps" then
     -- all at once -> one at a time -> focus -> all at once
@@ -920,6 +926,7 @@ function on.arrowKey(k)
     if k == "left" then S.cmp.ed.cur = prevPos(S.cmp.ed.text, S.cmp.ed.cur)
     elseif k == "right" then S.cmp.ed.cur = nextPos(S.cmp.ed.text, S.cmp.ed.cur) end
   elseif m == "notes" then N.arrow(k)
+  elseif m == "ptable" then PT.arrow(k)
   elseif m == "inbox" then
     local n = #S.inbox
     if k == "up" then S.isel = math.max(1, S.isel - 1) elseif k == "down" then S.isel = math.max(1, math.min(n, S.isel + 1)) end
