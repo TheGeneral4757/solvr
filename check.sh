@@ -9,3 +9,4 @@ lua5.1 test/mathdraw.lua
 lua5.1 build.lua
 luac5.1 -p dist/solvr.lua
 lua5.1 test/ui.lua
+lua5.1 test/viewer.lua

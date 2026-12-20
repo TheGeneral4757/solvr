@@ -222,6 +222,23 @@ pub fn write_state(tns: &[u8], state: &State) -> Result<Vec<u8>> {
     Ok(t.to_bytes())
 }
 
+/// The same document with its Lua script replaced (the viewer template is made this way).
+/// The script sits in the first CDATA of Problem1.xml; `]]>` cannot appear inside it.
+pub fn set_script(tns: &[u8], lua: &str) -> Result<Vec<u8>> {
+    if lua.contains("]]>") {
+        bail!("script contains ]]>");
+    }
+    let mut t = parse(tns)?;
+    let idx = t.entries.iter().position(|e| e.name == "Problem1.xml").ok_or_else(|| anyhow!("no Problem1.xml"))?;
+    let mut x = decode_part(&t.entries[idx])?;
+    let s = find(&x, b"<![CDATA[").ok_or_else(|| anyhow!("no script"))? + 9;
+    let e = s + find(&x[s..], CDATA_END).ok_or_else(|| anyhow!("unterminated script"))?;
+    x.splice(s..e, lua.bytes());
+    encode_part(&mut t.entries[idx], &x)?;
+    fix_tail(&mut t)?;
+    Ok(t.to_bytes())
+}
+
 /// Replace a part's content: deflate, encrypt with its existing header (same key and seed),
 /// and set the local-header CRC and sizes the way Luna does (CRC over the stored bytes, both sizes
 /// = stored size). The OS writes the untokenised-XML size and another CRC; Luna's variant is what
