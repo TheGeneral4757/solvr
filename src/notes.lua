@@ -59,7 +59,16 @@ function N.reading() return V.view == "read" end
 local function items()
   local o, words = {}, {}
   if V.kind == "search" then for w in V.q.text:lower():gmatch("%S+") do words[#words + 1] = w end end
-  for _, n in ipairs(S.notes) do
+  local all = S.notes
+  if V.kind == "search" then -- search covers the built-in cards too
+    all = {}
+    for _, n in ipairs(S.notes) do all[#all + 1] = n end
+    for _, c in ipairs(C.cards) do
+      c.f = c.f or FOLDERS[C.groups[c.group].subject][1]
+      all[#all + 1] = c
+    end
+  end
+  for _, n in ipairs(all) do
     local ok
     if V.kind == "folder" then ok = n.f == V.folder
     elseif V.kind == "pinned" then ok = n.p
@@ -144,6 +153,13 @@ end
 function N.open(id)
   V.nav, V.view, V.sel, V.msg, V.kind, V.q = {}, "top", 1, nil, "folder", { text = "", cur = 0 }
   if id then for _, n in ipairs(S.notes) do if n.id == id then openNote(n) end end end
+  local c = id and C.cardById(id)
+  if c then
+    -- built-in card: read-only, folder by its subject
+    c.f = c.f or FOLDERS[C.groups[c.group].subject][1]
+    openNote(c)
+    V.nav = {} -- esc leaves Notes, back to the group list
+  end
 end
 
 ---------------------------------------------------------------- text entry (quick note, search)
@@ -235,7 +251,8 @@ end
 
 function N.tab()
   V.msg = nil
-  if V.view == "read" then
+  if V.view == "read" and V.note.card then return
+  elseif V.view == "read" then
     V.note.p = (not V.note.p) or nil
     V.msg = V.note.p and "Pinned" or "Unpinned"
     changed()
@@ -417,7 +434,7 @@ local function read(gc)
   gc:clipRect("reset")
   S.scrollMax = math.max(0, y - y0 - (bottom - top) + 6)
   T.scrollbar(gc, top, bottom - top, y - y0 + 6, S.scroll, fi[3])
-  local hint = (#V.links > 1 and ("1-" .. #V.links .. " solver   ") or (#V.links == 1 and "1 solver   " or "")) .. "tab pin" .. (n.u and "   del delete" or "")
+  local hint = (#V.links > 1 and ("1-" .. #V.links .. " solver   ") or (#V.links == 1 and "1 solver   " or "")) .. (n.card and "card" or "tab pin") .. (n.u and "   del delete" or "")
   footer(gc, hint)
 end
 

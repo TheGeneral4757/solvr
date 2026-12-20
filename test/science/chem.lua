@@ -1,0 +1,3 @@
+-- Tests for src/solvers/chem.lua. h = { ok, run, ans, stepsHold, C, I, X, CD }
+local h = ...
+local _ = h

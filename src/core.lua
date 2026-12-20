@@ -50,7 +50,25 @@ function C.add(s)
   if not g then error("unknown group " .. tostring(s.group)) end
   C.solvers[#C.solvers + 1] = s
   g.list[#g.list + 1] = s
+  -- also = { "group", ... }: listed in more groups (s.group stays its home)
+  for _, n in ipairs(s.also or {}) do
+    if not C.groups[n] then error("unknown group " .. tostring(n)) end
+    table.insert(C.groups[n].list, s)
+  end
 end
+
+-- Reference card (a look-up, not a solver): { id, group, name, body }. Body is note text
+-- (# headings, - lists, **bold**, [label](solvr:id) links). Cards sit in their group's list
+-- and open in the notes reader, read-only.
+C.cards = {}
+function C.card(c)
+  local g = C.groups[c.group]
+  if not g then error("unknown group " .. tostring(c.group)) end
+  c.card, c.t, c.b = true, c.name, c.body
+  C.cards[#C.cards + 1] = c
+  g.list[#g.list + 1] = c
+end
+function C.cardById(id) for _, c in ipairs(C.cards) do if c.id == id then return c end end end
 
 function C.groupOf(s) return C.groups[s.group] end
 

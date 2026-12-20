@@ -266,7 +266,8 @@ end
 local openSolver
 -- A list row is a solver, or a verb's list inside "By task".
 local function openItem(it)
-  if it.list then S.group, S.gsel = it, 1; go("group") else openSolver(it) end
+  if it.list then S.group, S.gsel = it, 1; go("group")
+  elseif it.card then S.openNotes(it.id) else openSolver(it) end
 end
 
 local gridEnter, gridCommit -- grid form (two-column table), defined after formMove
@@ -552,6 +553,7 @@ local VERBS = { "Solve", "Simplify", "Factor", "Graph", "Find", "Write", "Evalua
 local function menuItem(s)
   return { s.name, function()
     S.stack = {}
+    if s.card then S.openNotes(s.id); redraw(); return end
     if S.mode == "home" and S.box.text:find("%S") then S.forced = s.id; solveBox()
     else
       S.group = nil
@@ -578,10 +580,11 @@ local function openTasks()
 end
 local function buildMenu()
   local menu = {}
+  -- Math only: the calculator refuses more than 12 menus of about 11 items; other subjects use the subject bar
   for _, g in ipairs(C.groups) do
-    if #g.list > 0 then
+    if #g.list > 0 and g.subject == 1 then
       local entry = { (g.key ~= "" and g.key .. " " or "") .. g.name }
-      for _, s in ipairs(g.list) do entry[#entry + 1] = menuItem(s) end
+      for _, s in ipairs(g.list) do if s.group == g.name then entry[#entry + 1] = menuItem(s) end end
       menu[#menu + 1] = entry
     end
   end

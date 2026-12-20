@@ -814,5 +814,11 @@ do
   ok(ST.clean(nil).n == 0 and ST.clean("x").n == 0, "stats clean of nothing")
 end
 
+-- science tests: one file per solver file, each gets the shared helpers
+for _, f in ipairs({ "science", "chem", "chemsol", "bio", "physics" }) do
+  local chunk = assert(loadfile(root .. "/test/science/" .. f .. ".lua"))
+  chunk({ ok = ok, run = run, ans = ans, stepsHold = stepsHold, C = C, I = I, X = require("sci"), CD = require("chemdata") })
+end
+
 print(string.format("%d passed, %d failed", pass, fail))
 os.exit(fail == 0 and 0 or 1)
