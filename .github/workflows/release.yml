@@ -79,9 +79,10 @@ jobs:
         shell: msys2 {0}
         run: |
           cd link
-          # libnspire-sys cx2.cpp has an MSVC-only _WIN32 branch (__pragma, own gettimeofday) that fails under MinGW; use its POSIX branch
+          # libnspire-sys cx2.cpp and devinfo.h have MSVC-only _WIN32 branches (__pragma, own gettimeofday) that fail under MinGW; use its POSIX branch
           cargo fetch --target x86_64-pc-windows-gnu
-          sed -i '0,/#ifdef _WIN32/s//#if 0/' "$(dirname "$(which cargo)")"/../registry/src/*/libnspire-sys-*/libnspire/src/cx2.cpp
+          src="$(dirname "$(which cargo)")"/../registry/src/*/libnspire-sys-*/libnspire/src
+          sed -i '0,/#ifdef _WIN32/s//#if 0/' $src/cx2.cpp $src/services/devinfo.h
           cargo build --release --target x86_64-pc-windows-gnu
           objdump -p target/x86_64-pc-windows-gnu/release/solvr-link.exe | grep "DLL Name"
           cp /ucrt64/bin/libusb-1.0.dll target/x86_64-pc-windows-gnu/release/
