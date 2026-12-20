@@ -10,7 +10,7 @@ AUR: `packaging/aur/PKGBUILD` builds `solvr-link` from the release source tarbal
 
 ## Windows
 
-Download `solvr-link-windows-x86_64.zip`, unzip, run `solvr-link.exe` from a terminal. libusb is built in, no DLL needed.
+Download `solvr-link-windows-x86_64.zip`, unzip, run `solvr-link.exe` from a terminal. Keep `libusb-1.0.dll` next to the two `.exe` files.
 
 libusb on Windows can only open a device that uses the WinUSB (or libusbK / libusb-win32) driver. If solvr-link cannot find or open the calculator, install WinUSB for it with [Zadig](https://zadig.akeo.ie) (Options > List all devices, pick the TI-Nspire, driver WinUSB, Install), then replug. This follows the libusb Windows docs; it has not been tried on a real Windows PC yet.
 

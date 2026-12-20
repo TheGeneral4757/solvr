@@ -2,10 +2,19 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  # rebuild solvr-link for an existing release: Actions > Release > Run workflow
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag, e.g. v3.0.0
+        required: true
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
 permissions:
   contents: write
 jobs:
   release:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,6 +37,7 @@ jobs:
 
   link-linux:
     needs: release
+    if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -43,12 +53,13 @@ jobs:
           cp link/target/release/solvr-link link/target/release/solvr-link-mcp LICENSE "$d"/
           cp packaging/solvr-link-README.txt "$d"/README.txt
           tar czf "$d.tar.gz" "$d"
-      - run: gh release upload "$GITHUB_REF_NAME" solvr-link-linux-x86_64.tar.gz --clobber
+      - run: gh release upload "$TAG" solvr-link-linux-x86_64.tar.gz --clobber
         env:
           GH_TOKEN: ${{ github.token }}
 
   link-windows:
     needs: release
+    if: ${{ !failure() && !cancelled() }}
     runs-on: windows-latest
     defaults:
       run:
@@ -56,11 +67,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # libnspire's C uses GCC attributes, so build with the GNU target (MinGW), not MSVC.
-      # With no pkg-config libusb on PATH, libusb1-sys compiles its bundled libusb: no DLL to ship.
+      # libusb comes from msys2 (rusb 0.6 bundled copy fails to unpack on Windows); the DLL ships in the zip.
       - uses: msys2/setup-msys2@v2
         with:
           msystem: MINGW64
-          install: mingw-w64-x86_64-gcc
+          install: mingw-w64-x86_64-gcc mingw-w64-x86_64-libusb mingw-w64-x86_64-pkgconf
           path-type: inherit
       - run: rustup target add x86_64-pc-windows-gnu
       - name: Build
@@ -69,13 +80,14 @@ jobs:
           cd link
           cargo build --release --target x86_64-pc-windows-gnu
           objdump -p target/x86_64-pc-windows-gnu/release/solvr-link.exe | grep "DLL Name"
+          cp /mingw64/bin/libusb-1.0.dll target/x86_64-pc-windows-gnu/release/
       - name: Package
         run: |
           d=solvr-link-windows-x86_64
           mkdir "$d"
-          cp link/target/x86_64-pc-windows-gnu/release/solvr-link.exe link/target/x86_64-pc-windows-gnu/release/solvr-link-mcp.exe LICENSE "$d"/
+          cp link/target/x86_64-pc-windows-gnu/release/solvr-link.exe link/target/x86_64-pc-windows-gnu/release/solvr-link-mcp.exe link/target/x86_64-pc-windows-gnu/release/libusb-1.0.dll LICENSE "$d"/
           cp packaging/solvr-link-README.txt "$d"/README.txt
           7z a "$d.zip" "$d"
-      - run: gh release upload "$GITHUB_REF_NAME" solvr-link-windows-x86_64.zip --clobber
+      - run: gh release upload "$TAG" solvr-link-windows-x86_64.zip --clobber
         env:
           GH_TOKEN: ${{ github.token }}
