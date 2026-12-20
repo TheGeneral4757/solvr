@@ -25,3 +25,57 @@ jobs:
       - run: gh release create "$GITHUB_REF_NAME" dist/Solvr.tns --title "Solvr $GITHUB_REF_NAME" --notes-file notes.md
         env:
           GH_TOKEN: ${{ github.token }}
+
+  link-linux:
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libusb-1.0-0-dev pkg-config
+      - run: cargo test --release
+        working-directory: link
+      - run: cargo build --release
+        working-directory: link
+      - name: Package
+        run: |
+          d=solvr-link-linux-x86_64
+          mkdir "$d"
+          cp link/target/release/solvr-link link/target/release/solvr-link-mcp LICENSE "$d"/
+          cp packaging/solvr-link-README.txt "$d"/README.txt
+          tar czf "$d.tar.gz" "$d"
+      - run: gh release upload "$GITHUB_REF_NAME" solvr-link-linux-x86_64.tar.gz --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  link-windows:
+    needs: release
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      # libnspire's C uses GCC attributes, so build with the GNU target (MinGW), not MSVC.
+      # With no pkg-config libusb on PATH, libusb1-sys compiles its bundled libusb: no DLL to ship.
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          install: mingw-w64-x86_64-gcc
+          path-type: inherit
+      - run: rustup target add x86_64-pc-windows-gnu
+      - name: Build
+        shell: msys2 {0}
+        run: |
+          cd link
+          cargo build --release --target x86_64-pc-windows-gnu
+          objdump -p target/x86_64-pc-windows-gnu/release/solvr-link.exe | grep "DLL Name"
+      - name: Package
+        run: |
+          d=solvr-link-windows-x86_64
+          mkdir "$d"
+          cp link/target/x86_64-pc-windows-gnu/release/solvr-link.exe link/target/x86_64-pc-windows-gnu/release/solvr-link-mcp.exe LICENSE "$d"/
+          cp packaging/solvr-link-README.txt "$d"/README.txt
+          7z a "$d.zip" "$d"
+      - run: gh release upload "$GITHUB_REF_NAME" solvr-link-windows-x86_64.zip --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
