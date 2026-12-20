@@ -8,6 +8,7 @@ local CM = req("compare")
 local MD = req("mathdraw")
 local SC = req("screens")
 local S = req("state")
+local T = req("theme")
 
 local function redraw() platform.window:invalidate() end
 -- Flag the document as modified so closing it asks "Save changes?" (Lua can't save by itself).
@@ -246,6 +247,9 @@ end
 function S.curGroup() return type(S.group) == "table" and S.group or C.groups[S.group] end
 
 local function openGroup(i)
+  if type(i) == "table" then
+    for gi, g in ipairs(C.groups) do if g == i then i = gi end end
+  end
   S.group, S.gsel = i, 1
   go("group")
 end
@@ -484,6 +488,7 @@ local SETTINGS = {
   { k = "explain", name = "Steps open in", opts = { "Answer-key", "Explain" }, bool = true },
   { k = "stepMode", name = "Step mode", opts = { "All at once", "One at a time" } },
   { k = "size", name = "Font size", opts = { "Small", "Normal", "Large" } },
+  { k = "theme", name = "Theme", opts = { "Dark", "Light" } },
   { k = "sysMethod", name = "Systems method", opts = { "Auto", "Substitution", "Elimination" } },
   { k = "quadMethod", name = "Quadratic method", opts = { "Auto", "Factor", "Formula", "Complete square" } },
   { k = "places", name = "Decimal places", opts = { "Auto", "0", "1", "2", "3", "4", "5", "6" } },
@@ -500,10 +505,20 @@ local function settingCycle(row, d)
   local n = #row.opts
   local i = (settingGet(row) - 1 + d) % n + 1
   if row.bool then S.settings[row.k] = i == 2 else S.settings[row.k] = i end
-  if row.k == "size" then MD.clearCache() end
+  if row.k == "size" or row.k == "theme" then MD.clearCache() end
+  if row.k == "theme" then T.setTheme(S.settings.theme) end
   changed()
 end
 S.settingGet = settingGet
+
+---------------------------------------------------------------- subjects
+local function setSubject(i)
+  i = (i - 1) % #C.subjects + 1
+  S.subject, S.rsel = i, 0
+  T.setAccent(C.subjects[i].color)
+  changed()
+end
+S.setSubject = setSubject
 
 ---------------------------------------------------------------- menu
 local VERBS = { "Solve", "Simplify", "Factor", "Graph", "Find", "Write", "Evaluate" }
@@ -519,10 +534,9 @@ local function menuItem(s)
     redraw()
   end }
 end
-local function buildMenu()
-  local menu = {}
-  -- "By task" (what the worksheet says: Factor, Find, ...) is an in-app list picked with digits,
-  -- not native submenus: the calculator's toolpalette rejects big menus ("bad argument").
+-- "By task" (what the worksheet says: Factor, Find, ...) is an in-app list picked with digits (home: "."),
+-- not native submenus: the calculator's toolpalette rejects big menus ("bad argument").
+local function openTasks()
   local tasks = { name = "By task", color = { 230, 230, 230 }, list = {} }
   for _, verb in ipairs(VERBS) do
     local g = { name = verb, color = tasks.color, list = {} }
@@ -531,6 +545,12 @@ local function buildMenu()
     end
     if #g.list > 0 then tasks.list[#tasks.list + 1] = g end
   end
+  S.stack = {}
+  S.group, S.gsel = tasks, 1
+  go("group")
+end
+local function buildMenu()
+  local menu = {}
   for _, g in ipairs(C.groups) do
     if #g.list > 0 then
       local entry = { (g.key ~= "" and g.key .. " " or "") .. g.name }
@@ -539,7 +559,6 @@ local function buildMenu()
     end
   end
   table.insert(menu, 1, { "Solvr",
-    { "By task", function() S.stack = {}; S.group, S.gsel = tasks, 1; go("group"); redraw() end },
     { "Home", function() S.stack = {}; go("home"); redraw() end },
     { "Inbox", function() push("inbox"); S.isel = 1; redraw() end },
     { "Settings", function() push("settings"); S.ssel = 1; redraw() end },
@@ -609,7 +628,8 @@ function on.charIn(ch)
     if not S.focus then
       if ch == "?" and not S.box.text:find("%S") then push("help")
       elseif ch:match("^%d$") and not S.box.text:find("%S") then
-        for i, g in ipairs(C.groups) do if g.key == ch then openGroup(i) end end
+        for _, g in ipairs(C.subjects[S.subject].groups) do if g.key == ch then openGroup(g) end end
+      elseif ch == "." and not S.box.text:find("%S") and S.subject == 1 then openTasks()
       else S.focus = true; edInsert(S.box, ch); S.err = nil end
     else
       if ch == "?" and not S.box.text:find("%S") then push("help")
@@ -722,6 +742,7 @@ function on.escapeKey()
 end
 
 function on.tabKey()
+  if S.mode == "splash" then go("home"); redraw() return end
   if isGrid() and gridKey("tab") then redraw() return end
   local m = S.mode
   if m == "home" then
@@ -749,6 +770,7 @@ function on.backtabKey()
 end
 
 function on.backspaceKey()
+  if S.mode == "splash" then go("home"); redraw() return end
   if isGrid() and gridKey("back") then redraw() return end
   local m = S.mode
   if m == "home" then
@@ -764,6 +786,7 @@ function on.backspaceKey()
 end
 
 function on.clearKey()
+  if S.mode == "splash" then go("home"); redraw() return end
   if isGrid() and gridKey("clear") then redraw() return end
   local m = S.mode
   if m == "home" then S.box.text, S.box.cur, S.err = "", 0, nil; S.hi = 0
@@ -795,10 +818,13 @@ local function history(d)
 end
 
 function on.arrowKey(k)
+  if S.mode == "splash" then go("home"); redraw() return end
   if isGrid() and gridKey(k) then redraw() return end
   local m = S.mode
   if m == "home" then
-    if S.focus then
+    if (k == "left" or k == "right") and (not S.focus or not S.box.text:find("%S")) then
+      setSubject(S.subject + (k == "left" and -1 or 1))
+    elseif S.focus then
       if k == "left" then S.box.cur = prevPos(S.box.text, S.box.cur)
       elseif k == "right" then S.box.cur = nextPos(S.box.text, S.box.cur)
       elseif k == "up" then history(1)
@@ -872,6 +898,8 @@ function on.mouseDown(x, y)
   local m = S.mode
   if hit then
     if m == "home" and hit.group then openGroup(hit.group)
+    elseif m == "home" and hit.subject then setSubject(hit.subject)
+    elseif m == "home" and hit.tasks then openTasks()
     elseif m == "home" and hit.recent then S.rsel = hit.recent; on.enterKey(); return
     elseif m == "home" and hit.box then S.focus = true
     elseif m == "group" and hit.row then S.gsel = hit.row; on.enterKey(); return
@@ -920,7 +948,7 @@ function on.save()
     for k, v in pairs(vals) do if type(v) == "string" or type(v) == "number" then o[k] = v end end
     forms[id] = o
   end
-  return { v = 3, inbox = S.inbox, link = S.link, hist = S.hist, text = S.box.text, settings = S.settings, recent = S.recent, memory = S.memory, forms = forms, lastAnswer = S.lastAnswer, places = S.places }
+  return { v = 3, inbox = S.inbox, link = S.link, hist = S.hist, text = S.box.text, settings = S.settings, recent = S.recent, memory = S.memory, forms = forms, lastAnswer = S.lastAnswer, places = S.places, subject = C.subjects[S.subject].name }
 end
 
 -- Saved-data size estimate in bytes (strings, 8 per number, 1 per boolean, 4 per table entry).
@@ -979,12 +1007,18 @@ function on.restore(t)
   if type(t.recent) == "table" then S.recent = {}; for _, id in ipairs(t.recent) do if C.byId(id) then S.recent[#S.recent + 1] = id end end end
   if type(t.memory) == "table" then for k, v in pairs(t.memory) do if type(v) == "number" then S.memory[k] = v end end end
   if type(t.forms) == "table" then for k, v in pairs(t.forms) do if type(v) == "table" and C.byId(k) then S.forms[k] = v end end end
+  if type(t.subject) == "string" then
+    for i, sub in ipairs(C.subjects) do if sub.name == t.subject then S.subject = i end end
+  end
+  T.setTheme(S.settings.theme)
+  T.setAccent(C.subjects[S.subject].color)
   if type(t.lastAnswer) == "string" then S.lastAnswer = t.lastAnswer end
   if type(t.places) == "table" then for k, v in pairs(t.places) do if type(v) == "number" and v >= 1 and v <= 8 then S.places[k] = v end end end
 end
 
 function on.construction()
   buildMenu()
+  T.setAccent(C.subjects[S.subject].color)
   S.mode = "splash"
   S.splashT = 0
   if timer then timer.start(0.1) end

@@ -107,7 +107,7 @@ function G.draw(gc, spec, view, x0, y0, w, h, accent)
   local function py(y) return y0 + h - (y - win.ymin) / (win.ymax - win.ymin) * h end
   -- grid + axes
   local sx, sy = niceStep(win.xmax - win.xmin), niceStep(win.ymax - win.ymin)
-  T.col(gc, { 34, 38, 46 })
+  T.col(gc, T.CARD)
   local v = math.ceil(win.xmin / sx) * sx
   while v <= win.xmax do gc:drawLine(px(v), y0, px(v), y0 + h); v = v + sx end
   v = math.ceil(win.ymin / sy) * sy

@@ -98,7 +98,7 @@ Type a problem the way the worksheet writes it, or pick it from a menu and fill 
 | 7 | Rational | simplify, multiply/divide, add/subtract with the LCD, excluded values, rational equations |
 | 8 | Exponents & radicals | exponent rules, simplify radicals, rational exponents, radical and exponential equations |
 | 9 | Functions | evaluate, composition, inverse, table of values, domain and range, is it a function |
-| 0 | Stats | linear regression: line of best fit, sums table, residuals, predictions |
+| 0 | Statistics | linear regression: line of best fit, sums table, residuals, predictions |
 | menu | Word problems | consecutive integers, distance/rate/time, mixture, percent, simple interest |
 
 Every solver, with what to type: [docs/solver-catalog.md](docs/solver-catalog.md).

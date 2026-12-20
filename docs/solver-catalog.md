@@ -94,7 +94,7 @@ On the calculator, press the group's digit on the home screen, then the solver's
 | 5 | Domain and range | `domain f(x)=1/(x-2)` | Domain: all x that are allowed; No dividing by 0; No square root of a negative; Range: all y values that come out |
 | 6 | Is it a function? | `function (1,2) (2,3) (1,4)` | A function: every x has only ONE y; Points: no x repeats with a different y; Graph: vertical line test |
 
-## 0 Stats
+## 0 Statistics
 
 | Key | Solver | Type in the box | Formulas (key 3) |
 |---|---|---|---|
