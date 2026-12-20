@@ -150,12 +150,8 @@ local function subjectBar(gc, y)
   return y + 17
 end
 
--- Notes hook: lane B (notes) replaces this. Called from home when the Notes subject is current, y is the
--- first free row below the box. Draw into the rest of the screen; add hitArea entries with { notes = ... } if needed.
-function SC.notes_home(gc, y)
-  T.font(gc, 10); T.col(gc, T.MUTED)
-  gc:drawString("No notes yet", T.PAD, y + 6, "top")
-end
+-- Notes subject home: drawn by src/notes.lua.
+function SC.notes_home(gc, y) req("notes").home(gc, y, hitArea) end
 
 local function home(gc)
   local W, H, PAD = T.W(), T.H(), T.PAD
@@ -220,7 +216,7 @@ local function home(gc)
     T.col(gc, n[2]); gc:drawString(n[1], PAD, ny, "top")
     if n[3] then hitArea(PAD, ny, gc:getStringWidth(n[1]), 11, { notice = n[3] }) end
   end
-  if #S.recent > 0 then
+  if #S.recent > 0 and S.subject ~= #C.subjects then
     T.font(gc, 9); T.col(gc, T.MUTED)
     gc:drawString("Recent", PAD, y, "top")
     local rows = math.max(0, math.floor((H - 14 - #notes * 11 - y) / 13))
@@ -920,6 +916,7 @@ local HELP = {
 }
 HELP.steps = HELP.result
 HELP.formula = HELP.result
+HELP.notes = req("notes").help
 
 local function help(gc)
   local prev = S.stack[#S.stack]
@@ -951,6 +948,7 @@ end
 local SCREENS = {
   splash = splash, home = home, group = group, form = form, pick = pick, result = result, steps = steps,
   graph = graph, formula = formula, teach = teach, compare = compare, settings = settings, about = about,
+  notes = function(gc) req("notes").paint(gc) end,
   news = news, license = license, credits = credits, inbox = inbox, inboxItem = inboxItem, help = help, guide = guide,
 }
 

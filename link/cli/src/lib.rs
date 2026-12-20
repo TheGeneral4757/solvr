@@ -14,6 +14,9 @@ pub struct Cli {
     /// Library folder (default: $SOLVR_LIB, else the platform data dir + solvr-link)
     #[arg(long, global = true, env = "SOLVR_LIB")]
     pub lib: Option<PathBuf>,
+    /// Notes library folder (default: $SOLVR_NOTES, else <lib>/notes). Plain Markdown, the master copy.
+    #[arg(long, global = true)]
+    pub notes: Option<PathBuf>,
     /// Print exactly one JSON value
     #[arg(long, global = true)]
     pub json: bool,
@@ -76,6 +79,27 @@ pub enum Cmd {
     About,
     /// Third-party parts and licences
     Credits,
+    /// Notes: library folder of Markdown <-> the calculator
+    Notes { #[command(subcommand)] sub: NotesCmd },
+}
+
+#[derive(Subcommand, Debug, Clone, PartialEq)]
+pub enum NotesCmd {
+    /// Pull the calculator's quick notes into the library, then write the library onto the calculator
+    Sync,
+    /// List notes on the calculator (or with --library, in the library folder)
+    List { #[arg(long)] library: bool },
+    /// Add a Markdown note to the library and sync it (unless --no-sync)
+    Add {
+        #[arg(long)] title: String,
+        /// Markdown text (may start with "- ")
+        #[arg(long, allow_hyphen_values = true)] body: String,
+        #[arg(long, default_value = "other", value_parser = ["math", "science", "earth", "computer", "other"])] folder: String,
+        #[arg(long)] pin: bool,
+        /// A formula sheet: lines that link to solvers, like [Vertex](solvr:vertex)
+        #[arg(long)] sheet: bool,
+        #[arg(long)] no_sync: bool,
+    },
 }
 
 fn lines(v: &Value, key: &str, f: impl Fn(&Value) -> String) -> String {
@@ -117,6 +141,15 @@ pub fn human(cmd: &Cmd, v: &Value) -> String {
         },
         Cmd::Log { .. } => lines(v, "lines", s),
         Cmd::About => ops::about_text(),
+        Cmd::Notes { sub: NotesCmd::Sync } => format!(
+            "sent {} notes ({} bytes), pulled {} quick notes{}",
+            v["sent"], v["bytes"], v["pulled"].as_array().map_or(0, |a| a.len()),
+            lines(v, "skipped", |e| format!("\nskipped {}: {}", s(&e["id"]), s(&e["why"])))
+        ),
+        Cmd::Notes { sub: NotesCmd::List { .. } } => lines(v, "notes", |n| {
+            format!("{}{}{}  {}  {}", s(&n["id"]), if n["pinned"] == true { "  [pinned]" } else { "" }, if n["unsynced"] == true { "  [unsynced]" } else { "" }, s(&n["folder"]), s(&n["title"]))
+        }),
+        Cmd::Notes { sub: NotesCmd::Add { .. } } => format!("added {}{}", s(&v["id"]), if v["synced"] == true { ", synced to the calculator" } else { " (not synced)" }),
         Cmd::Credits => lines(v, "credits", |c| {
             format!("{} {}  {}  {}", s(&c["name"]), if c["version"].is_null() { String::new() } else { s(&c["version"]) }, s(&c["license"]), c["note"].as_str().unwrap_or(""))
         }),
@@ -139,6 +172,19 @@ pub fn execute(cli: &Cli, open: &dyn Fn() -> Result<Box<dyn Device>>) -> Result<
         Cmd::About => ops::about(),
         Cmd::Credits => ops::credits(),
         Cmd::Doc { file, out: Some(out), .. } => ops::convert_doc(file, out)?,
+        Cmd::Notes { sub } => {
+            let nd = ops::notes_dir(&lib, cli.notes.as_deref());
+            match sub {
+                NotesCmd::Sync => ops::notes_sync(&lib, &nd, open()?.as_ref(), by)?,
+                NotesCmd::List { library } => {
+                    if *library { ops::notes_list(&nd, None, true)? } else { ops::notes_list(&nd, Some(open()?.as_ref()), false)? }
+                }
+                NotesCmd::Add { title, body, folder, pin, sheet, no_sync } => {
+                    if *no_sync { ops::notes_add(&lib, &nd, None, folder, title, body, *pin, *sheet, by)? }
+                    else { ops::notes_add(&lib, &nd, Some(open()?.as_ref()), folder, title, body, *pin, *sheet, by)? }
+                }
+            }
+        }
         _ => {
             let dev = open()?;
             let dev = dev.as_ref();

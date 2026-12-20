@@ -4,6 +4,7 @@
 pub mod backup;
 pub mod doc;
 pub mod log;
+pub mod notes;
 pub mod state;
 pub mod storage;
 pub mod tns;

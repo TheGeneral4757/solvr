@@ -6,6 +6,7 @@ local G = req("graph")
 local TE = req("teach")
 local CM = req("compare")
 local MD = req("mathdraw")
+local N = req("notes")
 local SC = req("screens")
 local S = req("state")
 local T = req("theme")
@@ -279,6 +280,16 @@ function openSolver(s, vals)
   end
 end
 S.openSolver = openSolver
+S.push, S.pop = push, pop
+function S.openNotes(id) N.open(id); push("notes") end
+-- Open a solver by id from a note link (esc then goes home).
+function S.openSolverId(id)
+  local s = C.byId(id)
+  if not s then return end
+  S.stack, S.group = {}, nil
+  for gi, g in ipairs(C.groups) do if g.name == s.group then S.group = gi end end
+  openSolver(s)
+end
 
 local function formField() return C.byId(S.form.id).form.fields[S.form.idx] or { kind = "smart" } end
 local function formStore()
@@ -429,9 +440,10 @@ local function openInbox(sel)
   push("inboxItem")
 end
 
-local OVERLAY = { help = 1, guide = 1, formula = 1, graph = 1, teach = 1, compare = 1, settings = 1, about = 1, news = 1, inbox = 1, inboxItem = 1, license = 1, credits = 1 }
+local OVERLAY = { help = 1, guide = 1, formula = 1, graph = 1, teach = 1, compare = 1, settings = 1, about = 1, news = 1, inbox = 1, inboxItem = 1, license = 1, credits = 1, notes = 1 }
 local function back()
   local m = S.mode
+  if m == "notes" and N.back() then return end
   if OVERLAY[m] then pop()
   elseif m == "steps" then go("result")
   elseif m == "result" then
@@ -560,6 +572,7 @@ local function buildMenu()
   end
   table.insert(menu, 1, { "Solvr",
     { "Home", function() S.stack = {}; go("home"); redraw() end },
+    { "Notes", function() S.openNotes(); redraw() end },
     { "Inbox", function() push("inbox"); S.isel = 1; redraw() end },
     { "Settings", function() push("settings"); S.ssel = 1; redraw() end },
     { "Help", function() push("guide"); redraw() end },
@@ -627,6 +640,7 @@ function on.charIn(ch)
   elseif m == "home" then
     if not S.focus then
       if ch == "?" and not S.box.text:find("%S") then push("help")
+      elseif S.subject == #C.subjects and ch:match("^%d$") and not S.box.text:find("%S") then N.homeKey(ch)
       elseif ch:match("^%d$") and not S.box.text:find("%S") then
         for _, g in ipairs(C.subjects[S.subject].groups) do if g.key == ch then openGroup(g) end end
       elseif ch == "." and not S.box.text:find("%S") and S.subject == 1 then openTasks()
@@ -677,6 +691,7 @@ function on.charIn(ch)
     edInsert(S.cmp.ed, ch); S.cmp.msg = nil
   elseif m == "about" then
     if ch == "1" then push("license") elseif ch == "2" then push("credits") end
+  elseif m == "notes" then N.char(ch)
   elseif m == "inbox" then
     local n = tonumber(ch)
     if n and n >= 1 and S.inbox[n] then openInbox(n) end
@@ -696,7 +711,9 @@ function on.enterKey()
   local m = S.mode
   if m == "splash" then go("home")
   elseif m == "home" then
-    if not S.focus and S.rsel and S.rsel > 0 and S.recent[S.rsel] then
+    if S.subject == #C.subjects and not S.focus and S.rsel and S.rsel > 0 and N.pinned()[S.rsel] then
+      local i = S.rsel; S.rsel = 0; N.homeOpen(i)
+    elseif not S.focus and S.rsel and S.rsel > 0 and S.recent[S.rsel] then
       local s = C.byId(S.recent[S.rsel])
       S.rsel = 0
       if s then
@@ -728,6 +745,7 @@ function on.enterKey()
     end
   elseif m == "settings" then settingCycle(SETTINGS[S.ssel], 1)
   elseif m == "about" then push("news")
+  elseif m == "notes" then N.enter()
   elseif m == "inbox" then openInbox(S.isel)
   elseif m == "help" then S.mode = "guide"; S.scroll = 0
   end
@@ -754,6 +772,7 @@ function on.tabKey()
       openSolver(c.solver, vals)
       if S.form then formMove(#c.solver.form.fields - 1) end
     else S.focus = not S.focus; S.rsel = 0 end
+  elseif m == "notes" then N.tab()
   elseif m == "form" then if not formMove(1) then formMove(1 - S.form.idx) end
   elseif m == "result" or m == "steps" then
     S.one = not S.one
@@ -781,6 +800,7 @@ function on.backspaceKey()
     if f.kind == "sign" or f.kind == "choice" then S.form.vals[f.k] = nil
     else edBack(S.form.ed); formStore() end
   elseif m == "compare" then edBack(S.cmp.ed); S.cmp.msg = nil
+  elseif m == "notes" then N.backspace()
   else back() end
   redraw()
 end
@@ -795,6 +815,7 @@ function on.clearKey()
     if f.kind == "sign" or f.kind == "choice" then S.form.vals[f.k] = nil
     else S.form.ed.text, S.form.ed.cur = "", 0; formStore() end
   elseif m == "compare" then S.cmp.ed.text, S.cmp.ed.cur, S.cmp.msg = "", 0, nil
+  elseif m == "notes" then N.clear()
   end
   redraw()
 end
@@ -830,7 +851,7 @@ function on.arrowKey(k)
       elseif k == "up" then history(1)
       elseif k == "down" then history(-1) end
     else
-      local n = #S.recent
+      local n = S.subject == #C.subjects and #N.pinned() or #S.recent
       if k == "down" then S.rsel = math.min(n, (S.rsel or 0) + 1)
       elseif k == "up" then S.rsel = math.max(0, (S.rsel or 0) - 1) end
     end
@@ -865,6 +886,7 @@ function on.arrowKey(k)
   elseif m == "compare" then
     if k == "left" then S.cmp.ed.cur = prevPos(S.cmp.ed.text, S.cmp.ed.cur)
     elseif k == "right" then S.cmp.ed.cur = nextPos(S.cmp.ed.text, S.cmp.ed.cur) end
+  elseif m == "notes" then N.arrow(k)
   elseif m == "inbox" then
     local n = #S.inbox
     if k == "up" then S.isel = math.max(1, S.isel - 1) elseif k == "down" then S.isel = math.max(1, math.min(n, S.isel + 1)) end
@@ -888,6 +910,7 @@ function on.paste()
   t = t:gsub("[\r\n]", " ")
   if S.mode == "home" then S.focus = true; for ch in t:gmatch("[%z\1-\127\194-\244][\128-\191]*") do edInsert(S.box, ch) end
   elseif S.mode == "form" then for ch in t:gmatch("[%z\1-\127\194-\244][\128-\191]*") do edInsert(S.form.ed, ch) end; formStore()
+  elseif S.mode == "notes" then N.paste(t)
   elseif S.mode == "compare" then for ch in t:gmatch("[%z\1-\127\194-\244][\128-\191]*") do edInsert(S.cmp.ed, ch) end end
   redraw()
 end
@@ -900,6 +923,8 @@ function on.mouseDown(x, y)
     if m == "home" and hit.group then openGroup(hit.group)
     elseif m == "home" and hit.subject then setSubject(hit.subject)
     elseif m == "home" and hit.tasks then openTasks()
+    elseif m == "home" and hit.notes then N.homeKey(tostring(hit.notes)); redraw(); return
+    elseif m == "home" and hit.npin then N.homeOpen(hit.npin); redraw(); return
     elseif m == "home" and hit.recent then S.rsel = hit.recent; on.enterKey(); return
     elseif m == "home" and hit.box then S.focus = true
     elseif m == "group" and hit.row then S.gsel = hit.row; on.enterKey(); return
@@ -918,7 +943,7 @@ function on.mouseDown(x, y)
     elseif hit.key then on.charIn(hit.key); return
     end
   elseif m == "result" then on.enterKey(); return
-  elseif m == "steps" or m == "help" or m == "guide" or m == "teach" or m == "news" or m == "inboxItem" or m == "license" or m == "credits" then
+  elseif m == "steps" or m == "help" or m == "guide" or m == "teach" or m == "news" or m == "inboxItem" or (m == "notes" and N.reading()) or m == "license" or m == "credits" then
     local H = platform.window:height()
     if y < H / 3 then scroll(-40) elseif y > H * 2 / 3 then scroll(40)
     elseif m == "steps" then on.enterKey(); return
@@ -948,7 +973,7 @@ function on.save()
     for k, v in pairs(vals) do if type(v) == "string" or type(v) == "number" then o[k] = v end end
     forms[id] = o
   end
-  return { v = 3, inbox = S.inbox, link = S.link, hist = S.hist, text = S.box.text, settings = S.settings, recent = S.recent, memory = S.memory, forms = forms, lastAnswer = S.lastAnswer, places = S.places, subject = C.subjects[S.subject].name }
+  return { v = 3, inbox = S.inbox, link = S.link, hist = S.hist, text = S.box.text, settings = S.settings, recent = S.recent, memory = S.memory, forms = forms, lastAnswer = S.lastAnswer, places = S.places, subject = C.subjects[S.subject].name, notes = N.save() }
 end
 
 -- Saved-data size estimate in bytes (strings, 8 per number, 1 per boolean, 4 per table entry).
@@ -990,6 +1015,7 @@ end
 
 function on.restore(t)
   if type(t) ~= "table" then return end
+  if type(t.notes) == "table" then N.restore(t.notes) end
   if type(t.inbox) == "table" then S.inbox = cleanInbox(t.inbox); S.isel = 1 end
   if type(t.link) == "table" then S.link = cleanLink(t.link) end
   if type(t.hist) == "table" then

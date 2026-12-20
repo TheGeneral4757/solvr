@@ -65,6 +65,33 @@ Close Solvr on the calculator first: data you haven't saved (`ctrl` + `S`) is no
 
 solvr-link always leaves 2 MB free on the calculator and refuses a send that would go below that.
 
+### Notes
+
+Your notes live as plain Markdown in a folder on the PC (the master copy). Pick it with `--notes <folder>` or `$SOLVR_NOTES`; the default is `notes/` inside the library folder below. Put notes in subfolders named `math`, `science` (also `chem`, `bio`, `physics`), `earth`, `computer`; anything else is "other". Files starting with `.` (such as `.obsidian`) are ignored.
+
+A note file:
+
+```
+---
+title: Quadratics        (optional, else the first "# " line, else the file name)
+kind: formulas           (optional: a formula sheet)
+pinned: true             (optional)
+---
+# Quadratic formula
+- Use **b^2-4ac** first
+- [Solve one](solvr:quadratic)
+```
+
+Links like `[label](solvr:quadratic)` open that solver on the calculator (ids are in `docs/solver-catalog.md`).
+
+| Command | Does |
+|---|---|
+| `solvr-link notes sync` | Copies the calculator's quick notes (typed on the calc, shown "unsynced") into the library as `<folder>/<id>.md`, then writes the whole library onto the calculator. Checks free space first and leaves 2 MB. Notes over the calculator's caps (80 notes, 3000 bytes each, 60000 in all) are skipped and listed, never cut. |
+| `solvr-link notes list [--library]` | Notes on the calculator, or the files in the library |
+| `solvr-link notes add --title <t> --body <markdown> [--folder math\|science\|earth\|computer\|other] [--pin] [--sheet] [--no-sync]` | Writes a new library file (never overwrites) and syncs it. |
+
+Notes sent by `send-note` still go to the Inbox; the calculator's Notes screen has an Inbox row too.
+
 ### Log and info
 
 | Command | Does |
@@ -94,6 +121,9 @@ solvr-link always leaves 2 MB free on the calculator and refuses a send that wou
 | `check_update` | Check for a newer release, mark "Update ready" | No |
 | `read_log` | Read the activity log | No |
 | `list_sent` | Files sent so far | No |
+| `notes_list` | List notes on the calculator, or in the PC library | No |
+| `notes_send` | Write a Markdown note into the library and sync it to the calculator (never overwrites) | No |
+| `notes_sync` | Pull quick notes into the library and write the library onto the calculator | No |
 | `install_update` | Install the latest release | **Yes**: without `confirm=true` it only describes what would happen |
 | `restore_backup` | Put a backup back | **Yes**, the same way |
 
@@ -142,6 +172,7 @@ On Linux, a udev rule and a systemd user service run `solvr-link backup` a few s
 
 ```
 solvr-link/
+  notes/                        the notes library (Markdown), unless --notes is given
   activity.log                  one line per action
   sent.json                     files sent to the calculator
   removed/                      copies of documents removed to make room
