@@ -8,7 +8,7 @@ Lua 5.1 app (Nspire apilevel 2.4). Source in `src/`, bundled by `build.lua` into
 |---|---|
 | `./check.sh` | Must pass before every commit: test bank, mathdraw test, build, `luac -p`, UI test on a fake Nspire |
 | `lua5.1 test/bank.lua` | Solver tests only (fast) |
-| `./deploy.sh` | check + package + upload to a USB-connected calculator (`nspire` CLI); the old copy goes to `/backup` |
+| `./deploy.sh` | check + package + `solvr-link install` to a USB-connected calculator: saved state carried over, old copy in `/backup`, verified, rolled back on failure |
 | `lua5.1 tools/catalog.lua` | Regenerate `docs/solver-catalog.md` after adding or renaming solvers |
 | `lua5.1 tools/shots/shots.lua <metrics.lua> <ops.txt> ["p1;p2"]` then `python3 tools/shots/render.py <ops.txt> <outdir>` | PNG screenshots of every screen (`tools/shots/metrics.py <out>` makes the metrics). Use them to review layout. |
 
