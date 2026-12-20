@@ -1,6 +1,6 @@
 # Maintainer: James Thiessen
 pkgname=solvr-link
-pkgver=3.0.0
+pkgver=3.1.0
 pkgrel=1
 pkgdesc='PC link for Solvr, the TI-Nspire CX II CAS solver (backup, install, MCP server)'
 arch=('x86_64')
@@ -9,7 +9,7 @@ license=('GPL-3.0-only')
 depends=('libusb')
 makedepends=('cargo')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-# SKIP until the v3.0.0 release exists; then run `updpkgsums`.
+# SKIP until the v3.1.0 release exists; then run `updpkgsums`.
 sha256sums=('SKIP')
 
 prepare() {
