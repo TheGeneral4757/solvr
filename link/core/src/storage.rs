@@ -45,3 +45,31 @@ pub fn record_sent(lib: &Path, name: &str, path: &str, size: u64, by: &str) -> R
     std::fs::write(lib.join(SENT), serde_json::to_string_pretty(&v)?)?;
     Ok(e)
 }
+
+/// Where converted documents go on the calculator.
+pub const DOCS_DIR: &str = "/Docs";
+
+/// Documents solvr-link sent earlier that are still on the calculator, oldest first, enough of
+/// them to free `deficit` bytes. The bool says whether they are enough.
+pub fn removable_docs(lib: &Path, dev: &dyn Device, deficit: u64) -> Result<(Vec<Sent>, bool)> {
+    let on_calc = dev.list(DOCS_DIR).unwrap_or_default();
+    let (mut out, mut freed) = (vec![], 0u64);
+    for s in list_sent(lib)? {
+        if freed >= deficit {
+            break;
+        }
+        let in_docs = s.path.strip_prefix(DOCS_DIR).and_then(|r| r.strip_prefix('/'));
+        if let Some(e) = in_docs.and_then(|n| on_calc.iter().find(|e| e.name == n)) {
+            freed += e.size;
+            out.push(Sent { size: e.size, ..s });
+        }
+    }
+    Ok((out, freed >= deficit))
+}
+
+/// Drop a path from the sent list (after it was removed from the calculator).
+pub fn forget_sent(lib: &Path, path: &str) -> Result<()> {
+    let v: Vec<Sent> = list_sent(lib)?.into_iter().filter(|s| s.path != path).collect();
+    std::fs::write(lib.join(SENT), serde_json::to_string_pretty(&v)?)?;
+    Ok(())
+}

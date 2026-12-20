@@ -14,6 +14,9 @@ pub struct Cli {
     /// Library folder (default: $SOLVR_LIB, else the platform data dir + solvr-link)
     #[arg(long, global = true, env = "SOLVR_LIB")]
     pub lib: Option<PathBuf>,
+    /// Notes library folder (default: $SOLVR_NOTES, else <lib>/notes). Plain Markdown, the master copy.
+    #[arg(long, global = true)]
+    pub notes: Option<PathBuf>,
     /// Print exactly one JSON value
     #[arg(long, global = true)]
     pub json: bool,
@@ -58,6 +61,16 @@ pub enum Cmd {
     },
     /// Files sent so far
     Sent,
+    /// Convert a PDF into viewer .tns parts and send them to /Docs (or write them to --out)
+    Doc {
+        file: PathBuf,
+        /// Name for the parts (default: the file name)
+        #[arg(long)] name: Option<String>,
+        /// Write the parts here instead of sending; no calculator needed
+        #[arg(long)] out: Option<PathBuf>,
+        /// When the calculator is full: back up and delete older documents sent by solvr-link to make room
+        #[arg(long)] remove_old: bool,
+    },
     /// Install a Solvr.tns, keeping the saved state
     Install { file: PathBuf },
     /// Install the latest release (or with --check only report and set "update ready")
@@ -68,6 +81,27 @@ pub enum Cmd {
     About,
     /// Third-party parts and licences
     Credits,
+    /// Notes: library folder of Markdown <-> the calculator
+    Notes { #[command(subcommand)] sub: NotesCmd },
+}
+
+#[derive(Subcommand, Debug, Clone, PartialEq)]
+pub enum NotesCmd {
+    /// Pull the calculator's quick notes into the library, then write the library onto the calculator
+    Sync,
+    /// List notes on the calculator (or with --library, in the library folder)
+    List { #[arg(long)] library: bool },
+    /// Add a Markdown note to the library and sync it (unless --no-sync)
+    Add {
+        #[arg(long)] title: String,
+        /// Markdown text (may start with "- ")
+        #[arg(long, allow_hyphen_values = true)] body: String,
+        #[arg(long, default_value = "other", value_parser = ["math", "science", "earth", "computer", "other"])] folder: String,
+        #[arg(long)] pin: bool,
+        /// A formula sheet: lines that link to solvers, like [Vertex](solvr:vertex)
+        #[arg(long)] sheet: bool,
+        #[arg(long)] no_sync: bool,
+    },
 }
 
 fn lines(v: &Value, key: &str, f: impl Fn(&Value) -> String) -> String {
@@ -91,6 +125,16 @@ pub fn human(cmd: &Cmd, v: &Value) -> String {
         Cmd::SendNote { .. } => format!("sent {} {}", s(&v["kind"]), s(&v["id"])),
         Cmd::Send { .. } => format!("sent {} ({} bytes)", s(&v["path"]), v["size"]),
         Cmd::Sent => lines(v, "sent", |e| format!("{}  {}  {}  {}  {}", s(&e["date"]), s(&e["by"]), s(&e["path"]), e["size"], s(&e["name"]))),
+        Cmd::Doc { .. } => {
+            let parts = lines(v, "parts", |p| format!("  {} (pages {}-{}, {} bytes)", s(&p["name"]), p["first_page"], p["last_page"], p["size"]));
+            match v["status"].as_str() {
+                Some("needs_space") => format!(
+                    "not enough room ({} bytes free, {} needed). Would remove, oldest first:\n{}\nRun again with --remove-old to back these up and remove them.",
+                    v["free"], v["needed"], lines(v, "would_remove", |r| format!("  {} ({} bytes)", s(&r["path"]), r["size"])),
+                ),
+                st => format!("{} {} pages, {} bytes\n{parts}", st.unwrap_or("done"), v["pages"], v["bytes"]),
+            }
+        }
         Cmd::Install { .. } => format!("installed {} (was {}), state carried: {}", s(&v["new_version"]), s(&v["old_version"]), v["state_carried"]),
         Cmd::Update { .. } => match v["action"].as_str() {
             Some("installed") => format!("updated {} -> {}", s(&v["installed"]), s(&v["latest"])),
@@ -100,6 +144,15 @@ pub fn human(cmd: &Cmd, v: &Value) -> String {
         },
         Cmd::Log { .. } => lines(v, "lines", s),
         Cmd::About => ops::about_text(),
+        Cmd::Notes { sub: NotesCmd::Sync } => format!(
+            "sent {} notes ({} bytes), pulled {} quick notes{}",
+            v["sent"], v["bytes"], v["pulled"].as_array().map_or(0, |a| a.len()),
+            lines(v, "skipped", |e| format!("\nskipped {}: {}", s(&e["id"]), s(&e["why"])))
+        ),
+        Cmd::Notes { sub: NotesCmd::List { .. } } => lines(v, "notes", |n| {
+            format!("{}{}{}  {}  {}", s(&n["id"]), if n["pinned"] == true { "  [pinned]" } else { "" }, if n["unsynced"] == true { "  [unsynced]" } else { "" }, s(&n["folder"]), s(&n["title"]))
+        }),
+        Cmd::Notes { sub: NotesCmd::Add { .. } } => format!("added {}{}", s(&v["id"]), if v["synced"] == true { ", synced to the calculator" } else { " (not synced)" }),
         Cmd::Credits => lines(v, "credits", |c| {
             format!("{} {}  {}  {}", s(&c["name"]), if c["version"].is_null() { String::new() } else { s(&c["version"]) }, s(&c["license"]), c["note"].as_str().unwrap_or(""))
         }),
@@ -121,6 +174,20 @@ pub fn execute(cli: &Cli, open: &dyn Fn() -> Result<Box<dyn Device>>) -> Result<
         Cmd::Log { n } => ops::read_log(&lib, *n)?,
         Cmd::About => ops::about(),
         Cmd::Credits => ops::credits(),
+        Cmd::Doc { file, out: Some(out), .. } => ops::convert_doc(file, out)?,
+        Cmd::Notes { sub } => {
+            let nd = ops::notes_dir(&lib, cli.notes.as_deref());
+            match sub {
+                NotesCmd::Sync => ops::notes_sync(&lib, &nd, open()?.as_ref(), by)?,
+                NotesCmd::List { library } => {
+                    if *library { ops::notes_list(&nd, None, true)? } else { ops::notes_list(&nd, Some(open()?.as_ref()), false)? }
+                }
+                NotesCmd::Add { title, body, folder, pin, sheet, no_sync } => {
+                    if *no_sync { ops::notes_add(&lib, &nd, None, folder, title, body, *pin, *sheet, by)? }
+                    else { ops::notes_add(&lib, &nd, Some(open()?.as_ref()), folder, title, body, *pin, *sheet, by)? }
+                }
+            }
+        }
         _ => {
             let dev = open()?;
             let dev = dev.as_ref();
@@ -133,6 +200,7 @@ pub fn execute(cli: &Cli, open: &dyn Fn() -> Result<Box<dyn Device>>) -> Result<
                 Cmd::Restore { name } => ops::restore(&lib, dev, name, by)?,
                 Cmd::SendNote { title, body, kind } => ops::send_note(&lib, dev, title, body, kind, by)?,
                 Cmd::Send { file, to, force } => ops::send_file(&lib, dev, file, to, *force, by)?,
+                Cmd::Doc { file, name, remove_old, .. } => ops::send_doc(&lib, dev, file, name.as_deref(), *remove_old, by)?,
                 Cmd::Install { file } => ops::install(&lib, dev, file, by)?,
                 Cmd::Update { check: true } => ops::check_update(&lib, dev, by)?,
                 Cmd::Update { check: false } => ops::install_update(&lib, dev, by)?,

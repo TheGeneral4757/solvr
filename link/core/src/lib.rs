@@ -2,7 +2,9 @@
 //! Saved-state layout: docs/state.md.
 
 pub mod backup;
+pub mod doc;
 pub mod log;
+pub mod notes;
 pub mod state;
 pub mod storage;
 pub mod study;

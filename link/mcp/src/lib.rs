@@ -44,6 +44,15 @@ pub struct FileArg {
     pub dir: Option<String>,
 }
 #[derive(Deserialize, JsonSchema)]
+pub struct DocArg {
+    /// Path of the PDF on this PC
+    pub path: String,
+    /// Name for the parts (default: the file name)
+    pub name: Option<String>,
+    /// Only true after the user agreed to the removal list from a needs_space reply
+    pub remove_old: Option<bool>,
+}
+#[derive(Deserialize, JsonSchema)]
 pub struct RestoreArg {
     /// Backup folder name from list_backups, or "latest"
     pub name: String,
@@ -59,6 +68,27 @@ pub struct ConfirmArg {
 pub struct LogArg {
     /// How many of the newest lines, default 20
     pub n: Option<usize>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+pub struct NotesListArg {
+    /// true: list the PC library folder instead of the calculator (needs no calculator)
+    pub library: Option<bool>,
+}
+#[derive(Deserialize, JsonSchema)]
+pub struct NotesAddArg {
+    /// Note title
+    pub title: String,
+    /// Markdown: # headings, - bullets, 1. numbers, **bold**, [label](solvr:solver_id) links. Up to 3000 bytes.
+    pub body: String,
+    /// math, science, earth, computer or other (default other)
+    pub folder: Option<String>,
+    /// Pin it to the calculator's home screen
+    pub pinned: Option<bool>,
+    /// A formula sheet: lines that link to solvers
+    pub sheet: Option<bool>,
+    /// true: only write the library file, do not touch the calculator
+    pub no_sync: Option<bool>,
 }
 
 fn reply(r: Result<Value>) -> Result<CallToolResult, ErrorData> {
@@ -113,6 +143,11 @@ impl Server {
         self.with_dev(|d| ops::send_file(&self.lib, d, std::path::Path::new(&a.path), a.dir.as_deref().unwrap_or("/"), false, BY))
     }
 
+    #[tool(description = "Convert a PDF into small viewer .tns documents (page images plus text, split into parts if big) and send them to /Docs on the calculator. Only PDF for now. Never deletes anything by itself: if the calculator is full it returns status needs_space with would_remove (older documents sent by solvr-link). Show that list to the user and only after they agree call again with remove_old=true, which backs the files up to the PC first and then removes them.")]
+    pub fn send_document(&self, Parameters(a): Parameters<DocArg>) -> Result<CallToolResult, ErrorData> {
+        self.with_dev(|d| ops::send_doc(&self.lib, d, std::path::Path::new(&a.path), a.name.as_deref(), a.remove_old.unwrap_or(false), BY))
+    }
+
     #[tool(description = "Back up /Solvr.tns (with its saved state) to the PC and sync the link fields. Safe to call without asking.")]
     pub fn backup(&self) -> Result<CallToolResult, ErrorData> {
         self.with_dev(|d| ops::backup(&self.lib, d, BY))
@@ -146,6 +181,31 @@ impl Server {
         self.with_dev(|d| ops::restore(&self.lib, d, &a.name, BY))
     }
 
+    #[tool(description = "List the user's notes: on the calculator (id, folder, title, pinned, unsynced), or with library=true the PC library folder. No note text.")]
+    pub fn notes_list(&self, Parameters(a): Parameters<NotesListArg>) -> Result<CallToolResult, ErrorData> {
+        let nd = ops::notes_dir(&self.lib, None);
+        if a.library == Some(true) {
+            return reply(ops::notes_list(&nd, None, true));
+        }
+        self.with_dev(|d| ops::notes_list(&nd, Some(d), false))
+    }
+
+    #[tool(description = "Send a Markdown note to the calculator's Notes: writes it into the PC notes library (never overwrites a note) and syncs it onto the calculator. Also pulls the calculator's quick notes into the library. Safe to call without asking.")]
+    pub fn notes_send(&self, Parameters(a): Parameters<NotesAddArg>) -> Result<CallToolResult, ErrorData> {
+        let nd = ops::notes_dir(&self.lib, None);
+        let (f, pin, sheet) = (a.folder.as_deref().unwrap_or("other"), a.pinned == Some(true), a.sheet == Some(true));
+        if a.no_sync == Some(true) {
+            return reply(std::fs::create_dir_all(&self.lib).map_err(Into::into).and_then(|_| ops::notes_add(&self.lib, &nd, None, f, &a.title, &a.body, pin, sheet, BY)));
+        }
+        self.with_dev(|d| ops::notes_add(&self.lib, &nd, Some(d), f, &a.title, &a.body, pin, sheet, BY))
+    }
+
+    #[tool(description = "Pull the calculator's quick notes into the PC notes library as Markdown, then write the whole library onto the calculator. Safe to call without asking.")]
+    pub fn notes_sync(&self) -> Result<CallToolResult, ErrorData> {
+        let nd = ops::notes_dir(&self.lib, None);
+        self.with_dev(|d| ops::notes_sync(&self.lib, &nd, d, BY))
+    }
+
     #[tool(description = "Newest lines of the activity log (who did what, james or claude).")]
     pub fn read_log(&self, Parameters(a): Parameters<LogArg>) -> Result<CallToolResult, ErrorData> {
         reply(ops::read_log(&self.lib, a.n.unwrap_or(20)))
@@ -161,6 +221,6 @@ impl Server {
 impl ServerHandler for Server {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
-            .with_instructions("Talk to the user's TI-Nspire running Solvr. Never call restore_backup or install_update with confirm=true unless the user said yes.")
+            .with_instructions("Talk to the user's TI-Nspire running Solvr. Never call restore_backup or install_update with confirm=true, or send_document with remove_old=true, unless the user said yes.")
     }
 }

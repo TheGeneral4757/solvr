@@ -2,7 +2,7 @@
 local F = req("frac")
 local C = req("core")
 local I = req("input")
-local G = "Stats"
+local G = "Statistics"
 
 local SIGMA = "\206\163"
 local MAXROWS = 50

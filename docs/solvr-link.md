@@ -62,8 +62,36 @@ Close Solvr on the calculator first: data you haven't saved (`ctrl` + `S`) is no
 | `solvr-link send-note --title <t> --body <b> [--kind note\|problem]` | Add an item to Solvr's Inbox. The home screen shows "1 new in Inbox". The Inbox keeps the newest 50 items, each up to 4000 characters. |
 | `solvr-link send <file> [--to <dir>] [--force]` | Upload any file. It never overwrites unless you pass `--force`. To replace `Solvr.tns`, use `install` instead (it keeps your data). |
 | `solvr-link sent` | Files solvr-link has sent so far |
+| `solvr-link doc <file.pdf> [--name <n>] [--out <dir>] [--remove-old]` | Turn a PDF into viewer documents and send them to `/Docs` (see [Document viewer](#document-viewer)). With `--out` the parts are written to that folder and no calculator is needed. |
 
 solvr-link always leaves 2 MB free on the calculator and refuses a send that would go below that.
+
+### Notes
+
+Your notes live as plain Markdown in a folder on the PC (the master copy). Pick it with `--notes <folder>` or `$SOLVR_NOTES`; the default is `notes/` inside the library folder below. Put notes in subfolders named `math`, `science` (also `chem`, `bio`, `physics`), `earth`, `computer`; anything else is "other". Files starting with `.` (such as `.obsidian`) are ignored.
+
+A note file:
+
+```
+---
+title: Quadratics        (optional, else the first "# " line, else the file name)
+kind: formulas           (optional: a formula sheet)
+pinned: true             (optional)
+---
+# Quadratic formula
+- Use **b^2-4ac** first
+- [Solve one](solvr:quadratic)
+```
+
+Links like `[label](solvr:quadratic)` open that solver on the calculator (ids are in `docs/solver-catalog.md`).
+
+| Command | Does |
+|---|---|
+| `solvr-link notes sync` | Copies the calculator's quick notes (typed on the calc, shown "unsynced") into the library as `<folder>/<id>.md`, then writes the whole library onto the calculator. Checks free space first and leaves 2 MB. Notes over the calculator's caps (80 notes, 3000 bytes each, 60000 in all) are skipped and listed, never cut. |
+| `solvr-link notes list [--library]` | Notes on the calculator, or the files in the library |
+| `solvr-link notes add --title <t> --body <markdown> [--folder math\|science\|earth\|computer\|other] [--pin] [--sheet] [--no-sync]` | Writes a new library file (never overwrites) and syncs it. |
+
+Notes sent by `send-note` still go to the Inbox; the calculator's Notes screen has an Inbox row too.
 
 ### Log and info
 
@@ -89,15 +117,49 @@ solvr-link always leaves 2 MB free on the calculator and refuses a send that wou
 | `study_stats` | What was solved, by solver, topic and week, to suggest what to review | No |
 | `send_note` | Put a note or worked problem in the Inbox | No |
 | `send_file` | Upload a file (never overwrites) | No |
+| `send_document` | Convert a PDF to viewer documents and send them to `/Docs` | **Yes** before `remove_old=true`: when the calculator is full it only lists what would be removed |
 | `backup` | Back up Solvr to the PC | No |
 | `list_backups` | List backups | No |
 | `check_update` | Check for a newer release, mark "Update ready" | No |
 | `read_log` | Read the activity log | No |
 | `list_sent` | Files sent so far | No |
+| `notes_list` | List notes on the calculator, or in the PC library | No |
+| `notes_send` | Write a Markdown note into the library and sync it to the calculator (never overwrites) | No |
+| `notes_sync` | Pull quick notes into the library and write the library onto the calculator | No |
 | `install_update` | Install the latest release | **Yes**: without `confirm=true` it only describes what would happen |
 | `restore_backup` | Put a backup back | **Yes**, the same way |
 
 Everything the assistant does is logged as `claude`, and Inbox items it sends show "from claude".
+
+## Document viewer
+
+`solvr-link doc` turns a PDF into small standalone `.tns` documents that open on the calculator with their own viewer. They are separate from `Solvr.tns` and need no Solvr. Only PDF is accepted for now. For slides, export to PDF first; converting PowerPoint and similar through LibreOffice is a later add-on.
+
+What is in a document:
+
+| Part | Detail |
+|---|---|
+| Page images | Each page twice, as grayscale: "fit" (320 px wide, the whole page width on the 318x212 screen) and "zoom" (640 px wide, panned). Pages are rendered by [hayro](https://crates.io/crates/hayro), a pure-Rust PDF renderer, so there is nothing to install. |
+| Text | Each page's text, where the PDF has any (scans have none). Taken with the pure-Rust `pdf-extract`. Up to 6000 characters a page. |
+| Format | Gray levels packed to 4, 2 or 1 bits a pixel. The viewer expands only the part on screen to a TI image string (16 bit RGB555, top bit = drawn) and calls `image.new`. The viewer sets `platform.apilevel = "1.0"` because Solvr's own apilevel 2.4 expects an image resource there, not a string. |
+
+Viewer keys (the viewer keeps to the Solvr rule: `esc` only goes back):
+
+| Key | Does |
+|---|---|
+| Arrows | Scroll. Past the bottom or top edge of a page it moves to the next or previous page. Left and right pan when zoomed. In text view up and down scroll. |
+| `tab` / `shift` + `tab` | Next / previous page |
+| `+` / `-` | Zoom in / out (fit width and 2x) |
+| `enter` | Switch between page and text view |
+| `esc` | Text view back to page, zoom back to fit |
+
+Big documents are split into parts (`name-1of3.tns`, `name-2of3.tns`, ...) because a `.tns` loads whole into memory. The footer shows the page number and, on the last page of a part, the name of the next part to open. A part holds pages until it reaches 3 MiB of page data or a 1.5 MiB file. If the document would need more than 8 parts, quality steps down: fit/zoom bits go 4/2, then 2/2, 2/1, 1/1. These limits are estimates. The real Lua memory limit and the largest script the calculator opens still need measuring on hardware.
+
+Storage rules, the same as every upload: free space is read from the calculator first and a 2 MB reserve is kept. A document that is already on the calculator is never overwritten. When there is not enough room:
+
+1. Nothing is sent and nothing is deleted. The reply is `status: needs_space` with `would_remove`: documents solvr-link sent earlier, oldest first, just enough to make room (`enough_if_removed` says whether that is enough).
+2. Look at the list. Run again with `--remove-old` (MCP: `remove_old=true`, only after the user agrees).
+3. Each file is copied to `removed/<date>/` in the [library folder](#library-folder) first, then deleted, then the new document is sent. Removals are in the activity log.
 
 ## Backup on plug-in
 
@@ -112,8 +174,10 @@ On Linux, a udev rule and a systemd user service run `solvr-link backup` a few s
 
 ```
 solvr-link/
+  notes/                        the notes library (Markdown), unless --notes is given
   activity.log                  one line per action
   sent.json                     files sent to the calculator
+  removed/                      copies of documents removed to make room
   backups/
     2026-12-19_1652/            one folder per changed backup
       Solvr.tns

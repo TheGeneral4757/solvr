@@ -1,4 +1,4 @@
--- Dark theme: colors, font sizes and small drawing helpers shared by every screen.
+-- Themes (dark, light): colors, font sizes and small drawing helpers shared by every screen.
 local T = {
   BG = { 18, 20, 24 }, CARD = { 30, 34, 40 }, TEXT = { 230, 232, 235 }, MUTED = { 138, 144, 153 },
   LINE = { 58, 63, 72 }, OK = { 76, 208, 138 }, BAD = { 255, 107, 107 }, WARN = { 255, 176, 70 },
@@ -13,7 +13,22 @@ local SIZES = {
 }
 function T.fonts(size) return SIZES[size or 2] or SIZES[2] end
 
-function T.col(gc, c) gc:setColorRGB(c[1], c[2], c[3]) end
+-- Dark is the default. T.setTheme(2) switches the neutral colors to light; T.setAccent sets the subject accent.
+local DARK = { BG = T.BG, CARD = T.CARD, TEXT = T.TEXT, MUTED = T.MUTED, LINE = T.LINE, OK = T.OK, BAD = T.BAD, WARN = T.WARN }
+local LIGHT = { BG = { 247, 248, 250 }, CARD = { 227, 231, 237 }, TEXT = { 27, 30, 36 }, MUTED = { 98, 104, 114 },
+  LINE = { 186, 192, 201 }, OK = { 20, 140, 84 }, BAD = { 200, 48, 48 }, WARN = { 190, 106, 8 } }
+function T.setTheme(n)
+  T.light = n == 2
+  for k, v in pairs(T.light and LIGHT or DARK) do T[k] = v end
+end
+function T.setAccent(c) T.ACCENT = c end
+
+-- On a light background the bright accent colors are darkened so they stay readable.
+function T.col(gc, c)
+  if T.light and math.max(c[1], c[2], c[3]) - math.min(c[1], c[2], c[3]) > 40 then
+    gc:setColorRGB(math.floor(c[1] * 0.72), math.floor(c[2] * 0.72), math.floor(c[3] * 0.72))
+  else gc:setColorRGB(c[1], c[2], c[3]) end
+end
 function T.font(gc, size, style) gc:setFont("sansserif", style or "r", size) end
 function T.W() return platform.window:width() end
 function T.H() return platform.window:height() end
@@ -56,6 +71,22 @@ function T.para(gc, text, x, y, width, color, size, style, lineH)
     y = y + lineH
   end
   return y
+end
+
+-- The Solvr mark: a radical sign whose bar runs over three subject-colored dots. (x, y) is the top left, k the size.
+function T.logo(gc, x, y, k)
+  T.col(gc, T.ACCENT)
+  gc:setPen("medium", "smooth")
+  gc:drawLine(x, y + math.floor(k * 0.6), x + math.floor(k * 0.2), y + math.floor(k * 0.55))
+  gc:drawLine(x + math.floor(k * 0.2), y + math.floor(k * 0.55), x + math.floor(k * 0.4), y + k)
+  gc:drawLine(x + math.floor(k * 0.4), y + k, x + math.floor(k * 0.7), y)
+  gc:drawLine(x + math.floor(k * 0.7), y, x + math.floor(k * 1.9), y)
+  gc:setPen("thin", "smooth")
+  local d = math.max(3, math.floor(k * 0.25))
+  for i = 1, 3 do
+    T.col(gc, req("core").subjects[i].color)
+    gc:fillArc(x + math.floor(k * (0.85 + (i - 1) * 0.35)), y + math.floor(k * 0.4), d, d, 0, 360)
+  end
 end
 
 -- Title bar: breadcrumb on the left, small text on the right, accent underline.

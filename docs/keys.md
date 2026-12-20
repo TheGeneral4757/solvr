@@ -10,14 +10,16 @@ Solvr is built for the keypad: digits pick things, and letters are only needed f
 | `ctrl` + `del` (clear) | Clear the box you are typing in. |
 | `del` | Delete one character. |
 | `?` | Help for this screen. Press again for the full guide. |
-| `menu` | Solvr: By task (pick a verb, then the solver), Home, Settings, Help, About, Clear history. Then every solver by group, Word problems included. |
+| `menu` | Solvr: Home, Settings, Help, About, Clear history. Then every solver by group, Word problems included. |
 | touchpad | Click rows, boxes and answer forms. Scroll lists and steps. |
 
 ## Home
 
 | Key | Does |
 |---|---|
-| `1`-`9`, `0` | Open a group: 1 Lines, 2 Equations, 3 Inequalities, 4 Systems, 5 Quadratics, 6 Polynomials, 7 Rational, 8 Exponents & radicals, 9 Functions, 0 Stats. |
+| `1`-`9`, `0` | Open a group: 1 Lines, 2 Equations, 3 Inequalities, 4 Systems, 5 Quadratics, 6 Polynomials, 7 Rational, 8 Exponents & radicals, 9 Functions, 0 Statistics. In Science: 1 Chem, 2 Bio, 3 Physics (no tools yet). |
+| `left` / `right` | Switch subject (Math, Science, Earth, Computer, Notes) when the box is empty or not focused. |
+| `.` | Math: open "By task" (Solve, Simplify, Factor, Graph, Find, Write, Evaluate). |
 | `tab` (or any letter) | Type in the smart box. |
 | `tab` while typing | When the line under the box shows filled values (`Solve a quadratic equation: a=1 b=-4 c=1`), open that solver's guided form with them filled in. |
 | `enter` | Solve what is in the box. |
@@ -42,7 +44,7 @@ Solvr is built for the keypad: digits pick things, and letters are only needed f
 | `1`-`4` | Pick a sign (`<` `<=` `>` `>=`) or a choice. |
 | `ans` | Reuse the last answer. |
 
-Points (Stats) go in a two-column grid: `space` or `tab` switches x and y, `enter` on the last row adds a row (on an empty one it moves on), `up` / `down` move, `del` on an empty box removes the row, `ctrl` + `del` clears the grid.
+Points (Statistics) go in a two-column grid: `space` or `tab` switches x and y, `enter` on the last row adds a row (on an empty one it moves on), `up` / `down` move, `del` on an empty box removes the row, `ctrl` + `del` clears the grid.
 
 Forms remember what you typed last time. Brackets close themselves. A live 2D preview shows under the box.
 

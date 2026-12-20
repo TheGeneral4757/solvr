@@ -34,10 +34,10 @@ fn json(r: CallToolResult) -> (bool, Value) {
 fn lists_tools() {
     let names: Vec<String> = Server::tool_router().list_all().iter().map(|t| t.name.to_string()).collect();
     for n in ["calc_info", "list_files", "read_state", "send_note", "send_file", "backup", "list_backups",
-        "check_update", "install_update", "restore_backup", "read_log", "list_sent", "study_stats"] {
+        "check_update", "install_update", "restore_backup", "read_log", "list_sent", "study_stats", "send_document", "notes_list", "notes_send", "notes_sync"] {
         assert!(names.iter().any(|x| x == n), "missing {n}");
     }
-    assert_eq!(names.len(), 13);
+    assert_eq!(names.len(), 17);
 }
 
 #[test]
@@ -86,4 +86,29 @@ fn send_file_never_overwrites() {
     assert!(!json(s.send_file(Parameters(a())).unwrap()).0);
     let (e, v) = json(s.send_file(Parameters(a())).unwrap());
     assert!(e && v["error"].as_str().unwrap().contains("already exists"));
+}
+
+#[test]
+fn send_document_sends_pdf_and_never_removes_by_default() {
+    let (_t, dev, s) = setup();
+    let pdf = concat!(env!("CARGO_MANIFEST_DIR"), "/../cli/tests/fixtures/hello.pdf");
+    let a = |r| DocArg { path: pdf.into(), name: None, remove_old: r };
+    let (e, v) = json(s.send_document(Parameters(a(None))).unwrap());
+    assert!(!e && v["status"] == "sent");
+    assert!(dev.list("/Docs").unwrap().iter().any(|f| f.name == "hello.tns"));
+}
+
+#[test]
+fn notes_tools() {
+    let (_t, _dev, s) = setup();
+    let (e, v) = json(s.notes_send(Parameters(NotesAddArg { title: "Idea".into(), body: "# Idea\n- one".into(), folder: Some("computer".into()), pinned: Some(true), sheet: None, no_sync: None })).unwrap());
+    assert!(!e && v["id"] == "computer/idea" && v["synced"] == true, "{v}");
+    let (e, v) = json(s.notes_list(Parameters(NotesListArg { library: None })).unwrap());
+    assert!(!e && v["notes"][0]["title"] == "Idea" && v["source"] == "calculator");
+    let (_, v) = json(s.notes_list(Parameters(NotesListArg { library: Some(true) })).unwrap());
+    assert_eq!(v["source"], "library");
+    let (e, v) = json(s.notes_sync().unwrap());
+    assert!(!e && v["sent"] == 1);
+    let (e, _) = json(s.notes_send(Parameters(NotesAddArg { title: "Idea".into(), body: "dup".into(), folder: Some("computer".into()), pinned: None, sheet: None, no_sync: None })).unwrap());
+    assert!(e);
 }

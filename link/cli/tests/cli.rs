@@ -112,3 +112,60 @@ fn about_credits_and_text() {
     let (cmd, v) = run(t.path(), &dev, &["info"]).unwrap();
     assert!(human(&cmd, &v).contains("Mock CX II"));
 }
+
+const PDF: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/hello.pdf");
+
+#[test]
+fn doc_convert_local_and_send() {
+    let (lib, dev) = setup();
+    let out = lib.path().join("out");
+    let v = ok(lib.path(), &dev, &["doc", PDF, "--out", out.to_str().unwrap()]);
+    assert_eq!(v["status"], "converted");
+    assert!(out.join("hello.tns").exists());
+    let v = ok(lib.path(), &dev, &["doc", PDF]);
+    assert_eq!(v["status"], "sent");
+    assert_eq!(v["pages"], 1);
+    assert!(dev.list("/Docs").unwrap().iter().any(|e| e.name == "hello.tns"));
+    assert!(run(lib.path(), &dev, &["doc", PDF]).is_err(), "never overwrites");
+    assert!(run(lib.path(), &dev, &["doc", "x.pptx"]).unwrap_err().to_string().contains("only PDF"));
+    assert_eq!(ok(lib.path(), &dev, &["sent"])["sent"][0]["path"], "/Docs/hello.tns");
+}
+
+#[test]
+fn doc_asks_before_removing_and_backs_up() {
+    let lib = tempfile::tempdir().unwrap();
+    let probe = std::fs::read(FIX).unwrap();
+    let tight = Arc::new(MockDevice::new(core_link::storage::RESERVE + probe.len() as u64 + 8_000));
+    tight.upload("/Solvr.tns", &probe).unwrap();
+    assert_eq!(ok(lib.path(), &tight, &["doc", PDF, "--name", "a"])["status"], "sent");
+    let v = ok(lib.path(), &tight, &["doc", PDF, "--name", "b"]);
+    assert_eq!(v["status"], "needs_space");
+    assert_eq!(v["would_remove"][0]["path"], "/Docs/a.tns");
+    assert!(tight.list("/Docs").unwrap().iter().any(|e| e.name == "a.tns"), "nothing deleted without --remove-old");
+    let v = ok(lib.path(), &tight, &["doc", PDF, "--name", "b", "--remove-old"]);
+    assert_eq!(v["status"], "sent");
+    assert_eq!(v["removed"][0], "/Docs/a.tns");
+    let names: Vec<_> = tight.list("/Docs").unwrap().into_iter().map(|e| e.name).collect();
+    assert_eq!(names, vec!["b.tns"]);
+    let backups: Vec<_> = std::fs::read_dir(lib.path().join("removed")).unwrap().collect();
+    assert_eq!(backups.len(), 1);
+}
+
+#[test]
+fn notes_commands() {
+    let (t, dev) = setup();
+    let nd = t.path().join("lib-notes");
+    let n = nd.to_str().unwrap();
+    let v = ok(t.path(), &dev, &["--notes", n, "notes", "add", "--title", "Moles", "--body", "- n = m / M", "--folder", "science", "--pin"]);
+    assert_eq!((v["id"].as_str(), v["synced"].as_bool()), (Some("science/moles"), Some(true)));
+    assert!(run(t.path(), &dev, &["--notes", n, "notes", "add", "--title", "Moles", "--body", "x", "--folder", "science"]).is_err());
+    let v = ok(t.path(), &dev, &["--notes", n, "notes", "list"]);
+    assert_eq!((v["source"].as_str(), v["notes"][0]["pinned"].as_bool()), (Some("calculator"), Some(true)));
+    let v = ok(t.path(), &dev, &["--notes", n, "notes", "list", "--library"]);
+    assert_eq!(v["notes"][0]["title"], "Moles");
+    let v = ok(t.path(), &dev, &["--notes", n, "notes", "sync"]);
+    assert_eq!(v["sent"], 1);
+    let v = ok(t.path(), &dev, &["--notes", n, "notes", "add", "--title", "Offline", "--body", "b", "--no-sync"]);
+    assert_eq!(v["synced"], false);
+    assert!(Cli::try_parse_from(["solvr-link", "notes", "add", "--title", "t", "--body", "b", "--folder", "art"]).is_err());
+}

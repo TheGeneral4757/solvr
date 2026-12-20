@@ -105,5 +105,26 @@ on.restore({ v = 3, inbox = {
 home(); shot("45-home-notices")
 menuItem("Inbox"); shot("46-inbox"); k("enterKey"); shot("47-inbox-read")
 home(); menuItem("About"); shot("48-about-linked")
+-- subjects, By task, light theme
+on.restore({ v = 3 }); home(); shot("49-home-math")
+k("arrowKey", "right"); shot("50-home-science"); typ("1"); shot("51-group-empty"); k("escapeKey")
+k("arrowKey", "right"); shot("52-home-earth"); k("arrowKey", "right"); k("arrowKey", "right"); shot("53-home-notes")
+k("arrowKey", "right"); typ("."); shot("54-by-task"); home()
+on.restore({ settings = { theme = 2 } }); shot("55-light-home"); typ("1"); shot("56-light-group"); home(); menuItem("About"); shot("57-light-about")
+home(); menuItem("Settings"); shot("58-light-settings"); home(); solve("x^2-4x+1=0"); k("enterKey"); shot("59-light-steps")
+on.restore({ settings = { theme = 1 } })
+on.construction(); shot("60-splash-logo"); for _ = 1, 10 do on.timer() end
+-- notes: home, folder, reader, quick note, search
+on.restore({ v = 3, subject = "Notes", notes = { list = {
+  { id = "math/quad", f = "math", t = "Quadratic formula", p = true, b = "# Quadratic formula\nFor ax^2 + bx + c = 0:\n- Find the **discriminant** b^2 - 4ac first\n- If it is negative there are no real roots\n- Otherwise x = (-b \194\177 \226\136\154D) / 2a\n\n## Steps\n1. Write a, b and c\n2. Put them in the formula\n3. Simplify\n\n[Solve a quadratic](solvr:quadratic)\n[Discriminant](solvr:discriminant)" },
+  { id = "math/sheet", f = "math", t = "Algebra 1 formulas", k = "f", p = true, b = "## Lines\n- Discriminant: [Discriminant](solvr:discriminant)\n- Vertex form: [Vertex](solvr:vertex)" },
+  { id = "science/moles", f = "science", t = "Moles", b = "n = m / M" },
+  { id = "q1", f = "other", t = "ask Ms. K about the lab report", b = "ask Ms. K about the lab report", u = true } } } })
+home(); shot("61-notes-home")
+typ("1"); shot("62-notes-folder"); k("arrowKey", "down"); k("enterKey"); shot("63-notes-read")
+k("arrowKey", "down"); k("arrowKey", "down"); shot("64-notes-read-scrolled")
+home(); typ("9"); typ("finish lab report by Friday"); shot("65-notes-quick")
+home(); typ("8"); typ("lab"); shot("66-notes-search")
+home(); on.restore({ subject = "Math" })
 if S then for line in S:gmatch("[^;]+") do solve(line); shot("x-" .. line:gsub("[^%w]", "_")); k("enterKey"); typ("1"); shot("x-" .. line:gsub("[^%w]", "_") .. "-steps") end end
 out:close()

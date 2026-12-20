@@ -104,26 +104,23 @@ end
 ---------------------------------------------------------------- splash
 local function splash(gc)
   local W, H = T.W(), T.H()
-  local word = { "S", "o", "l", "v", "r" }
+  local k = 44
+  T.logo(gc, math.floor((W - k * 1.9) / 2), math.floor(H / 2) - 62, k)
   T.font(gc, 24, "b")
-  local tw = 0
-  for _, c in ipairs(word) do tw = tw + gc:getStringWidth(c) end
-  local x, y = math.floor((W - tw) / 2), math.floor(H / 2) - 34
-  for i, c in ipairs(word) do
-    T.col(gc, C.groups[(i - 1) * 2 + 1].color)
+  local tw = gc:getStringWidth("Solvr")
+  local x, y = math.floor((W - tw) / 2), math.floor(H / 2) - 6
+  for i, c in ipairs({ "S", "o", "l", "v", "r" }) do
+    T.col(gc, C.subjects[(i - 1) % #C.subjects + 1].color)
     gc:drawString(c, x, y, "top")
     x = x + gc:getStringWidth(c)
-  end
-  local bw = 150
-  local bx = math.floor((W - bw) / 2)
-  for i, g in ipairs(C.groups) do
-    T.col(gc, g.color)
-    gc:fillRect(bx + math.floor((i - 1) * bw / #C.groups), y + 36, math.ceil(bw / #C.groups), 3)
   end
   T.font(gc, 10)
   T.col(gc, T.MUTED)
   local s = "v" .. C.VERSION .. " by James Thiessen"
-  gc:drawString(s, math.floor((W - gc:getStringWidth(s)) / 2), y + 48, "top")
+  gc:drawString(s, math.floor((W - gc:getStringWidth(s)) / 2), y + 34, "top")
+  T.font(gc, 9)
+  s = "GPL-3.0. Not affiliated with Texas Instruments."
+  gc:drawString(s, math.floor((W - gc:getStringWidth(s)) / 2), H - 14, "top")
 end
 
 ---------------------------------------------------------------- home
@@ -138,10 +135,30 @@ local function detection(c)
   return "Not sure yet - enter tries the calculator", T.MUTED
 end
 
+-- Subject bar: one tab per subject, the current one underlined in its color. Returns the y below it.
+local function subjectBar(gc, y)
+  local W, PAD = T.W(), T.PAD
+  local tw = math.floor((W - 2 * PAD) / #C.subjects)
+  T.font(gc, 9)
+  for i, sub in ipairs(C.subjects) do
+    local x, cur = PAD + (i - 1) * tw, i == S.subject
+    T.font(gc, 9, cur and "b" or "r")
+    T.col(gc, cur and T.TEXT or T.MUTED)
+    gc:drawString(sub.name, x + math.floor((tw - gc:getStringWidth(sub.name)) / 2), y, "top")
+    if cur then T.col(gc, sub.color); gc:fillRect(x + 2, y + 12, tw - 4, 2) end
+    hitArea(x, y - 2, tw, 16, { subject = i })
+  end
+  return y + 17
+end
+
+-- Notes subject home: drawn by src/notes.lua.
+function SC.notes_home(gc, y) req("notes").home(gc, y, hitArea) end
+
 local function home(gc)
   local W, H, PAD = T.W(), T.H(), T.PAD
-  T.titleBar(gc, { "Solvr" }, T.ACCENT, "? help")
-  local y = T.BAR + 5
+  local sub = C.subjects[S.subject]
+  T.titleBar(gc, { "Solvr" }, sub.color, "? help")
+  local y = subjectBar(gc, T.BAR + 4)
   local ph = S.focus and "type a problem" or "tab: type a problem"
   local bh = editBox(gc, S.box, PAD, y, W - 2 * PAD, S.focus, S.forced and accentOf(S.forced) or T.ACCENT, ph)
   hitArea(PAD, y, W - 2 * PAD, bh, { box = true })
@@ -161,20 +178,35 @@ local function home(gc)
     gc:drawString(SC.analyze(S.box.text).vals and "enter solve   tab form   esc menu   ctrl+del clear" or "enter solve   esc menu   ctrl+del clear", PAD, H - 13, "top")
     return
   end
-  -- group grid
+  -- group grid (this subject's groups)
   y = y + 2
   local cw = math.floor((W - 2 * PAD) / 2)
-  for i, g in ipairs(C.groups) do
-    if g.key == "" then break end -- keyless groups live in the menu only
-    local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
-    local gx, gy = PAD + col * cw, y + row * 15
-    T.font(gc, 10, "b"); T.col(gc, g.color)
-    gc:drawString(g.key, gx + 2, gy, "top")
-    T.font(gc, 10); T.col(gc, #g.list > 0 and T.TEXT or T.MUTED)
-    gc:drawString(g.name, gx + 14, gy, "top")
-    hitArea(gx, gy, cw, 14, { group = i })
+  if S.subject == #C.subjects then
+    SC.notes_home(gc, y)
+  elseif #sub.groups == 0 then
+    T.font(gc, 10); T.col(gc, T.MUTED)
+    gc:drawString("No " .. sub.name .. " tools yet. They come in a later update.", PAD, y + 6, "top")
+  else
+    local n = 0
+    for _, g in ipairs(sub.groups) do
+      if g.key == "" then break end -- keyless groups live in the menu only
+      n = n + 1
+      local col, row = (n - 1) % 2, math.floor((n - 1) / 2)
+      local gx, gy = PAD + col * cw, y + row * 15
+      T.font(gc, 10, "b"); T.col(gc, g.color)
+      gc:drawString(g.key, gx + 2, gy, "top")
+      T.font(gc, 10); T.col(gc, #g.list > 0 and T.TEXT or T.MUTED)
+      gc:drawString(g.name, gx + 14, gy, "top")
+      hitArea(gx, gy, cw, 14, { group = g })
+    end
+    if S.subject == 1 then
+      T.font(gc, 10, "b"); T.col(gc, T.TEXT)
+      gc:drawString(".", PAD + 4, y + 75, "top")
+      T.font(gc, 10); gc:drawString("By task", PAD + 14, y + 75, "top")
+      hitArea(PAD, y + 75, cw, 14, { tasks = true })
+    end
   end
-  y = y + 5 * 15 + 3
+  y = y + 6 * 15 + 3
   local notes = {}
   local nNew = S.inboxNew()
   if nNew > 0 then notes[#notes + 1] = { nNew .. " new in Inbox (menu: Solvr)", T.ACCENT, "inbox" } end
@@ -185,7 +217,7 @@ local function home(gc)
     T.col(gc, n[2]); gc:drawString(n[1], PAD, ny, "top")
     if n[3] then hitArea(PAD, ny, gc:getStringWidth(n[1]), 11, { notice = n[3] }) end
   end
-  if #S.recent > 0 then
+  if #S.recent > 0 and S.subject ~= #C.subjects then
     T.font(gc, 9); T.col(gc, T.MUTED)
     gc:drawString("Recent", PAD, y, "top")
     local rows = math.max(0, math.floor((H - 14 - #notes * 11 - y) / 13))
@@ -833,7 +865,7 @@ local function settings(gc)
   for i, row in ipairs(S.SETTINGS) do
     local sel = i == S.ssel
     if sel then T.box(gc, PAD - 2, y - 2, W - 2 * PAD + 4, 16, T.ACCENT) end
-    T.font(gc, 10, "b"); T.col(gc, T.ACCENT); gc:drawString(tostring(i % 10), PAD + 2, y, "top")
+    T.font(gc, 10, "b"); T.col(gc, T.ACCENT); gc:drawString(i <= 10 and tostring(i % 10) or " ", PAD + 2, y, "top")
     T.font(gc, 10); T.col(gc, T.TEXT); gc:drawString(row.name, PAD + 16, y, "top")
     local val = row.opts[S.settingGet(row)]
     local s = sel and ("< " .. val .. " >") or val
@@ -855,10 +887,11 @@ local function about(gc)
   local W, PAD = T.W(), T.PAD
   T.titleBar(gc, { "Solvr", "About" }, T.ACCENT, "esc back")
   local y = T.BAR + 8
+  T.logo(gc, PAD, y + 2, 14)
   T.font(gc, 16, "b")
-  local x = PAD
+  local x = PAD + 34
   for i, c in ipairs({ "S", "o", "l", "v", "r" }) do
-    T.col(gc, C.groups[(i - 1) * 2 + 1].color)
+    T.col(gc, C.subjects[(i - 1) % #C.subjects + 1].color)
     gc:drawString(c, x, y, "top")
     x = x + gc:getStringWidth(c)
   end
@@ -1022,6 +1055,7 @@ local HELP = {
 HELP.reason = { tip = "One step, explained.", keys = { { "left/right", "other step" }, { "up/down", "scroll" }, { "esc", "back" } } }
 HELP.steps = HELP.result
 HELP.formula = HELP.result
+HELP.notes = req("notes").help
 
 local function help(gc)
   local prev = S.stack[#S.stack]
@@ -1053,6 +1087,7 @@ end
 local SCREENS = {
   splash = splash, home = home, group = group, form = form, pick = pick, result = result, steps = steps,
   reason = reason, stats = stats, graph = graph, formula = formula, teach = teach, compare = compare, settings = settings, about = about,
+  notes = function(gc) req("notes").paint(gc) end,
   news = news, license = license, credits = credits, inbox = inbox, inboxItem = inboxItem, help = help, guide = guide,
 }
 

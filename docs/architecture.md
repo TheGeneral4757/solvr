@@ -22,15 +22,16 @@ flowchart LR
 | `src/poly.lua` | Tokenizer, parser (implicit multiplication, `√`, `|..|`), AST helpers, exact polynomials, division. |
 | `src/fmt.lua` | Turns polynomials and numbers into text. |
 | `src/input.lua` | Reads the smart box text into a context (`ctx`): points, equations, expressions, inequalities, functions, hint words. |
-| `src/core.lua` | Version, groups, the solver registry, `C.choose`, and step helpers (`C.step`, `C.isolate`, `C.check`, ...). |
+| `src/core.lua` | Version, subjects (`C.subjects`: Math, Science, Earth, Computer, Notes) and their groups (`C.groups` is the flat list over all subjects), the solver registry, `C.choose`, and step helpers (`C.step`, `C.isolate`, `C.check`, ...). |
 | `src/solvers/*.lua` | The solvers, one file per group. |
-| `src/theme.lua` | Colors, fonts, title bar, boxes, scrollbar. |
+| `src/theme.lua` | Dark and light themes (`T.setTheme`), subject accent (`T.setAccent`), the logo, colors, fonts, title bar, boxes, scrollbar. |
 | `src/mathdraw.lua` | Lays out and draws plain-text math as 2D math (stacked fractions, powers, roots, subscripts). |
 | `src/graph.lua` | Curves (solid or dashed), points, dashed asymptotes, open-circle holes, a fixed window, and number lines. |
 | `src/teach.lua` | Builds the 5 teach pages from a result. |
 | `src/compare.lua` | Checks a typed answer against the result. |
 | `src/state.lua` | Shared app state and settings. |
 | `src/study.lua` | Study stats: counts solves by solver, topic and ISO week (`docs/state.md`). |
+| `src/notes.lua` | Notes: saved list, folders, reader (headings, lists, bold, solver links), quick note, search, pinned. `S.openNotes(id?)` opens it, `S.pinnedNotes()` lists pinned notes, `N.home` draws the Notes subject home. |
 | `src/screens.lua` | One painter per screen, plus the touch hit areas. |
 | `src/app.lua` | Nspire event handlers, navigation, menu, save/restore. |
 
@@ -65,3 +66,7 @@ Optional: `strike` (byte ranges to cross out), `grid` (a table: `head`, `rows`, 
 - `test/ui.lua`: drives the bundle on a fake Nspire. Every solver's example goes through every screen and key.
 
 `tools/shots/` renders the fake screen to PNG files for layout review.
+
+## Subjects and the Notes hook
+
+Home shows a subject bar. `S.subject` indexes `C.subjects`; left/right change it. A solver registers with `group = "<group name>"` (names are unique across subjects). The Notes subject draws with `SC.notes_home(gc, y)` in `src/screens.lua` (called from `home`, `y` is the first free row); `SC.notes_home` calls `N.home` in `src/notes.lua`.
