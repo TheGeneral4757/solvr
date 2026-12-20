@@ -56,6 +56,16 @@ pub enum Cmd {
     },
     /// Files sent so far
     Sent,
+    /// Convert a PDF into viewer .tns parts and send them to /Docs (or write them to --out)
+    Doc {
+        file: PathBuf,
+        /// Name for the parts (default: the file name)
+        #[arg(long)] name: Option<String>,
+        /// Write the parts here instead of sending; no calculator needed
+        #[arg(long)] out: Option<PathBuf>,
+        /// When the calculator is full: back up and delete older documents sent by solvr-link to make room
+        #[arg(long)] remove_old: bool,
+    },
     /// Install a Solvr.tns, keeping the saved state
     Install { file: PathBuf },
     /// Install the latest release (or with --check only report and set "update ready")
@@ -88,6 +98,16 @@ pub fn human(cmd: &Cmd, v: &Value) -> String {
         Cmd::SendNote { .. } => format!("sent {} {}", s(&v["kind"]), s(&v["id"])),
         Cmd::Send { .. } => format!("sent {} ({} bytes)", s(&v["path"]), v["size"]),
         Cmd::Sent => lines(v, "sent", |e| format!("{}  {}  {}  {}  {}", s(&e["date"]), s(&e["by"]), s(&e["path"]), e["size"], s(&e["name"]))),
+        Cmd::Doc { .. } => {
+            let parts = lines(v, "parts", |p| format!("  {} (pages {}-{}, {} bytes)", s(&p["name"]), p["first_page"], p["last_page"], p["size"]));
+            match v["status"].as_str() {
+                Some("needs_space") => format!(
+                    "not enough room ({} bytes free, {} needed). Would remove, oldest first:\n{}\nRun again with --remove-old to back these up and remove them.",
+                    v["free"], v["needed"], lines(v, "would_remove", |r| format!("  {} ({} bytes)", s(&r["path"]), r["size"])),
+                ),
+                st => format!("{} {} pages, {} bytes\n{parts}", st.unwrap_or("done"), v["pages"], v["bytes"]),
+            }
+        }
         Cmd::Install { .. } => format!("installed {} (was {}), state carried: {}", s(&v["new_version"]), s(&v["old_version"]), v["state_carried"]),
         Cmd::Update { .. } => match v["action"].as_str() {
             Some("installed") => format!("updated {} -> {}", s(&v["installed"]), s(&v["latest"])),
@@ -118,6 +138,7 @@ pub fn execute(cli: &Cli, open: &dyn Fn() -> Result<Box<dyn Device>>) -> Result<
         Cmd::Log { n } => ops::read_log(&lib, *n)?,
         Cmd::About => ops::about(),
         Cmd::Credits => ops::credits(),
+        Cmd::Doc { file, out: Some(out), .. } => ops::convert_doc(file, out)?,
         _ => {
             let dev = open()?;
             let dev = dev.as_ref();
@@ -129,6 +150,7 @@ pub fn execute(cli: &Cli, open: &dyn Fn() -> Result<Box<dyn Device>>) -> Result<
                 Cmd::Restore { name } => ops::restore(&lib, dev, name, by)?,
                 Cmd::SendNote { title, body, kind } => ops::send_note(&lib, dev, title, body, kind, by)?,
                 Cmd::Send { file, to, force } => ops::send_file(&lib, dev, file, to, *force, by)?,
+                Cmd::Doc { file, name, remove_old, .. } => ops::send_doc(&lib, dev, file, name.as_deref(), *remove_old, by)?,
                 Cmd::Install { file } => ops::install(&lib, dev, file, by)?,
                 Cmd::Update { check: true } => ops::check_update(&lib, dev, by)?,
                 Cmd::Update { check: false } => ops::install_update(&lib, dev, by)?,

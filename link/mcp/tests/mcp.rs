@@ -34,10 +34,10 @@ fn json(r: CallToolResult) -> (bool, Value) {
 fn lists_tools() {
     let names: Vec<String> = Server::tool_router().list_all().iter().map(|t| t.name.to_string()).collect();
     for n in ["calc_info", "list_files", "read_state", "send_note", "send_file", "backup", "list_backups",
-        "check_update", "install_update", "restore_backup", "read_log", "list_sent"] {
+        "check_update", "install_update", "restore_backup", "read_log", "list_sent", "send_document"] {
         assert!(names.iter().any(|x| x == n), "missing {n}");
     }
-    assert_eq!(names.len(), 12);
+    assert_eq!(names.len(), 13);
 }
 
 #[test]
@@ -79,4 +79,14 @@ fn send_file_never_overwrites() {
     assert!(!json(s.send_file(Parameters(a())).unwrap()).0);
     let (e, v) = json(s.send_file(Parameters(a())).unwrap());
     assert!(e && v["error"].as_str().unwrap().contains("already exists"));
+}
+
+#[test]
+fn send_document_sends_pdf_and_never_removes_by_default() {
+    let (_t, dev, s) = setup();
+    let pdf = concat!(env!("CARGO_MANIFEST_DIR"), "/../cli/tests/fixtures/hello.pdf");
+    let a = |r| DocArg { path: pdf.into(), name: None, remove_old: r };
+    let (e, v) = json(s.send_document(Parameters(a(None))).unwrap());
+    assert!(!e && v["status"] == "sent");
+    assert!(dev.list("/Docs").unwrap().iter().any(|f| f.name == "hello.tns"));
 }

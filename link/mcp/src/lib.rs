@@ -44,6 +44,15 @@ pub struct FileArg {
     pub dir: Option<String>,
 }
 #[derive(Deserialize, JsonSchema)]
+pub struct DocArg {
+    /// Path of the PDF on this PC
+    pub path: String,
+    /// Name for the parts (default: the file name)
+    pub name: Option<String>,
+    /// Only true after the user agreed to the removal list from a needs_space reply
+    pub remove_old: Option<bool>,
+}
+#[derive(Deserialize, JsonSchema)]
 pub struct RestoreArg {
     /// Backup folder name from list_backups, or "latest"
     pub name: String,
@@ -108,6 +117,11 @@ impl Server {
         self.with_dev(|d| ops::send_file(&self.lib, d, std::path::Path::new(&a.path), a.dir.as_deref().unwrap_or("/"), false, BY))
     }
 
+    #[tool(description = "Convert a PDF into small viewer .tns documents (page images plus text, split into parts if big) and send them to /Docs on the calculator. Only PDF for now. Never deletes anything by itself: if the calculator is full it returns status needs_space with would_remove (older documents sent by solvr-link). Show that list to the user and only after they agree call again with remove_old=true, which backs the files up to the PC first and then removes them.")]
+    pub fn send_document(&self, Parameters(a): Parameters<DocArg>) -> Result<CallToolResult, ErrorData> {
+        self.with_dev(|d| ops::send_doc(&self.lib, d, std::path::Path::new(&a.path), a.name.as_deref(), a.remove_old.unwrap_or(false), BY))
+    }
+
     #[tool(description = "Back up /Solvr.tns (with its saved state) to the PC and sync the link fields. Safe to call without asking.")]
     pub fn backup(&self) -> Result<CallToolResult, ErrorData> {
         self.with_dev(|d| ops::backup(&self.lib, d, BY))
@@ -156,6 +170,6 @@ impl Server {
 impl ServerHandler for Server {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
-            .with_instructions("Talk to the user's TI-Nspire running Solvr. Never call restore_backup or install_update with confirm=true unless the user said yes.")
+            .with_instructions("Talk to the user's TI-Nspire running Solvr. Never call restore_backup or install_update with confirm=true, or send_document with remove_old=true, unless the user said yes.")
     }
 }
