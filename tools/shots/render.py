@@ -1,7 +1,7 @@
-# Renders shots.lua output to PNGs (2x scale). Usage: python3 render.py <ops.txt> <outdir> [names...]
+# Renders shots.lua output to PNGs (2x scale, SCALE=3 for README images). Usage: python3 render.py <ops.txt> <outdir> [names...]
 import sys, os
 from PIL import Image, ImageDraw, ImageFont
-SCALE = 2
+SCALE = int(os.environ.get("SCALE", 2))
 FONTS = {"r": "/usr/share/fonts/TTF/DejaVuSans.ttf", "b": "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
          "i": "/usr/share/fonts/TTF/DejaVuSans-Oblique.ttf", "bi": "/usr/share/fonts/TTF/DejaVuSans-BoldOblique.ttf"}
 cache = {}
@@ -34,7 +34,7 @@ def render(name, ops, outdir):
             if w > 0 and h > 0: d.rectangle([x * SCALE, y * SCALE, (x + w) * SCALE - 1, (y + h) * SCALE - 1], fill=col)
         elif t == "D":
             x, y, w, h = (float(v) for v in p[1:5])
-            d.rectangle([x * SCALE, y * SCALE, (x + w) * SCALE, (y + h) * SCALE], outline=col, width=1)
+            d.rectangle([x * SCALE, y * SCALE, (x + w) * SCALE, (y + h) * SCALE], outline=col, width=max(1, SCALE // 2))
         elif t == "L":
             a, b, c, e = (float(v) for v in p[1:5])
             d.line([a * SCALE, b * SCALE, c * SCALE, e * SCALE], fill=col, width=pen * SCALE // 2 + 1)

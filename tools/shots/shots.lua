@@ -97,5 +97,13 @@ k("arrowKey", "down"); k("arrowKey", "down"); k("arrowKey", "down"); shot("40-re
 k("escapeKey"); k("arrowKey", "right"); k("enterKey"); shot("41-reg-sums")
 k("escapeKey"); k("arrowKey", "right"); k("enterKey"); shot("42-reg-residuals")
 k("escapeKey"); k("arrowKey", "right"); k("enterKey"); shot("43-reg-predictions"); k("escapeKey"); typ("7"); shot("44-reg-graph"); k("escapeKey")
+-- link: home notices, Inbox list and reader, About with backup info
+on.restore({ v = 3, inbox = {
+  { id = "a", kind = "note", title = "Test on Friday", body = "Chapter 5: quadratics.\nPractice 2x^2-5x-3=0 and x^2+6x+9=0.", date = "2026-12-18 19:05", by = "james", opened = true },
+  { id = "b", kind = "problem", title = "Worked problem: 3x-5=10", body = "3x - 5 = 10\n3x = 15\nx = 5", date = "2026-12-19 16:40", by = "claude", opened = false } },
+  link = { lastBackup = "2026-12-19 16:52", synced = "2026-12-19 16:52", free = 87943168, total = 96862208, update = "3.0.1" } })
+home(); shot("45-home-notices")
+menuItem("Inbox"); shot("46-inbox"); k("enterKey"); shot("47-inbox-read")
+home(); menuItem("About"); shot("48-about-linked")
 if S then for line in S:gmatch("[^;]+") do solve(line); shot("x-" .. line:gsub("[^%w]", "_")); k("enterKey"); typ("1"); shot("x-" .. line:gsub("[^%w]", "_") .. "-steps") end end
 out:close()
