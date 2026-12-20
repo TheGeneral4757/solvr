@@ -113,6 +113,7 @@ Name may change. Rust workspace: one `core` library and its front ends. Every fe
 - **CLI**: every command can print `--json`. Replaces the upload part of `deploy.sh`.
 - **MCP server**: send files, read history/settings/state, install updates, read the log. Claude may send without asking but must ask before deleting anything on the calc.
 - Packages: Linux binary and AUR package, Windows `.exe`. Self-update can wait for the GUI.
+- Open (2026-12-19): the Windows release job fails at msys2 setup ("target not found: mingw-w64-x86_64-libusb"). 3.0.0 currently ships Linux `solvr-link` and `Solvr.tns` only.
 
 ### Calculator side for v3.0
 - `on.save` gets `v = 3` and a stable, documented layout (`docs/state.md`) so the PC can read and write it. `on.restore` keeps reading v2 saves.
@@ -226,6 +227,22 @@ Same rules as v3.2: solvers have steps and forms, cards are look-ups.
 ## v3.4 GUI and packs
 
 - Tauri GUI on the same core: home, library with storage bar, calc file browser, one-click update, notes editor with a calc preview, backup and restore. Self-update.
+
+### First run is the whole setup (James, 2026-12-19)
+Goal: install the app, plug in the calc, done. No terminal, no manual file copying.
+
+| Step | What happens |
+|---|---|
+| Install | One installer per platform: Windows `.exe` (and maybe `.msi`), Linux AppImage, AUR. Others (deb, Flatpak) if cheap. |
+| Plug in | The app detects the calculator by itself. |
+| Find Solvr | If `Solvr.tns` is on the calc, use it (read its state, offer an update if newer). If not, download the latest release and install it. |
+| Settings | Solvr's settings (rounding, theme, subjects, etc.) can be changed in the app and written to the calc, so it is ready right away. |
+
+> [!note] Solvr never needs Link
+> Link is the preferred way, but `Solvr.tns` must keep working fully on its own: installed by hand (TI Student Software or any USB tool), no PC after that. Link only adds install, backup, sync and notes. No calc feature may require it.
+
+### UI design rounds
+The GUI gets several design rounds with James before it ships: mockups first (screenshots, compared side by side), then pick, refine, repeat until it looks good. Same for the first-run flow.
 - Subject packs: a subject or unit built on the PC (or by Claude from class material) and installed into `Solvr.tns` without a new solvr release.
 - Conversion: Markdown and PDF built in. Slides through LibreOffice as an optional add-on. OCR for worksheet photos: try a pure-Rust engine, with Tesseract as the add-on if quality is weak. Pick the libraries when this starts.
 
