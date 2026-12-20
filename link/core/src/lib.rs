@@ -5,6 +5,7 @@ pub mod backup;
 pub mod log;
 pub mod state;
 pub mod storage;
+pub mod study;
 pub mod tns;
 pub mod update;
 pub mod usb;

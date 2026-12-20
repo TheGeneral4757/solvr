@@ -27,6 +27,7 @@ Every command takes these options:
 | `solvr-link info` | Calculator name, OS version, free and total storage |
 | `solvr-link ls [dir]` | List a folder on the calculator (default `/`) |
 | `solvr-link state` | Print Solvr's saved data (history, settings, Inbox, link fields) as JSON. Read-only. |
+| `solvr-link stats` | Study stats: solved in total and this week, by topic, by solver and by week (last 8). `--json` gives the same as the MCP tool `study_stats`. Read-only. |
 
 ### Backups
 
@@ -85,6 +86,7 @@ solvr-link always leaves 2 MB free on the calculator and refuses a send that wou
 | `calc_info` | Name, OS, storage | No |
 | `list_files` | List a calculator folder | No |
 | `read_state` | Read history, settings and Inbox | No |
+| `study_stats` | What was solved, by solver, topic and week, to suggest what to review | No |
 | `send_note` | Put a note or worked problem in the Inbox | No |
 | `send_file` | Upload a file (never overwrites) | No |
 | `backup` | Back up Solvr to the PC | No |

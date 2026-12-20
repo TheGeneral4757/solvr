@@ -48,6 +48,15 @@ fn parsing() {
 }
 
 #[test]
+fn stats_command() {
+    let (t, dev) = setup();
+    assert!(Cli::try_parse_from(["solvr-link", "stats"]).is_ok());
+    let v = ok(t.path(), &dev, &["stats"]);
+    assert_eq!(v["total"], 0);
+    assert!(v["by_topic"].is_array() && v["weeks"].is_array() && v["current_week"].as_str().unwrap().contains("-W"));
+}
+
+#[test]
 fn json_shapes() {
     let (t, dev) = setup();
     let l = t.path();

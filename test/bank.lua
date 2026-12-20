@@ -791,5 +791,28 @@ do
   end
 end
 
+---------------------------------------------------------------- study stats
+do
+  local ST = require("study")
+  for _, c in ipairs({ { 1797685200, "2026-W51" }, { 1798808400, "2026-W53" }, { 1735563600, "2025-W01" }, { 1609678800, "2020-W53" }, { 1767272400, "2026-W01" }, { 1582981200, "2020-W09" }, { 1546261200, "2019-W01" }, { 1672578000, "2022-W52" }, { 4107589200, "2100-W09" } }) do
+    ok(ST.weekKey(c[1]) == c[2], "weekKey " .. c[2] .. " got " .. tostring(ST.weekKey(c[1])))
+  end
+  ok(ST.weekKey(nil) == nil, "weekKey without a clock")
+  local st = ST.new()
+  local t0 = 1766145600 -- 2025-12-19
+  for i = 0, 11 do ST.count(st, i % 2 == 0 and "quadratic" or "linreg", i % 2 == 0 and "Quadratics" or "Stats", t0 + i * 7 * 86400) end
+  ST.count(st, "quadratic", "Quadratics", nil)
+  ok(st.n == 13 and st.s.quadratic == 7 and st.s.linreg == 6 and st.g.Quadratics == 7, "stats counts")
+  local nw = 0
+  for _ in pairs(st.w) do nw = nw + 1 end
+  ok(nw == 8, "stats keep 8 weeks, got " .. nw)
+  local weeks = ST.weeks(st)
+  ok(weeks[1][1] > weeks[#weeks][1] and weeks[1][2] == 1, "stats weeks newest first")
+  ok(ST.ranked(st.s)[1][1] == "quadratic", "stats ranked")
+  local c = ST.clean({ n = 5, s = { a = 2, b = "x", [3] = 4 }, g = { G = 3 }, w = { ["2026-W01"] = { a = 1 }, junk = { a = 1 } } })
+  ok(c.n == 5 and c.s.a == 2 and c.s.b == nil and c.g.G == 3 and c.w["2026-W01"].a == 1 and c.w.junk == nil, "stats clean drops bad entries")
+  ok(ST.clean(nil).n == 0 and ST.clean("x").n == 0, "stats clean of nothing")
+end
+
 print(string.format("%d passed, %d failed", pass, fail))
 os.exit(fail == 0 and 0 or 1)

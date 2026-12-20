@@ -270,6 +270,17 @@ expect(key("charIn", "1"), "Free software"); expect(paint(), "trademark of Texas
 expect(key("charIn", "2"), "Olivier Armand"); expect(paint(), "libnspire"); key("escapeKey"); expect(paint(), "enter: what")
 expect(ab, "Last backup: never"); expect(ab, "unknown, plug in to"); home()
 
+-- study stats: solves are counted, saved, restored, and shown from About (3)
+on.restore({ stats = { n = 3, s = { linreg = 2, quadratic = 1 }, g = { Stats = 2, Quadratics = 1 }, w = { ["2026-W50"] = { linreg = 2, quadratic = 1 } } } })
+about(); expect(key("charIn", "3"), "3 solved"); expect(paint(), "By topic"); expect(paint(), "2026-W50"); home()
+on.restore({}); on.restore({ stats = "junk" })
+about(); expect(key("charIn", "3"), "0 solved"); expect(paint(), "Nothing yet"); home()
+on.restore({ stats = { n = 1, s = { quadratic = 1 }, g = { Quadratics = 1 }, w = {} } })
+typeText("x^2-5x+6=0"); key("enterKey"); key("charIn", "9") -- rounding re-solve is not a new solve
+assert(on.save().stats.n == 2 and on.save().stats.s.quadratic == 2, "solve counted once, got " .. tostring(on.save().stats and on.save().stats.n))
+home()
+on.restore({ stats = { n = 0, s = {}, g = {}, w = {} } }); assert(on.save().stats == nil, "empty stats saved")
+
 -- state changes flag the document so closing it asks to save
 home(); marked = 0
 for ch in ("2x+3=11"):gmatch(".") do key("charIn", ch) end

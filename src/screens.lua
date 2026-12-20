@@ -7,6 +7,7 @@ local MD = req("mathdraw")
 local G = req("graph")
 local S = req("state")
 local B = req("buildinfo")
+local ST = req("study")
 local SC = {}
 
 local hits = {}
@@ -874,7 +875,54 @@ local function about(gc)
   }
   for _, l in ipairs(lines) do y = T.para(gc, l[1], PAD, y, W - 2 * PAD, l[2], 10) + 2 end
   T.font(gc, 9); T.col(gc, T.MUTED)
-  gc:drawString("enter: what's new   1: license   2: credits", PAD, T.H() - 12, "top")
+  gc:drawString("enter: what's new   1: license   2: credits   3: study stats", PAD, T.H() - 12, "top")
+end
+
+-- Study stats: totals, topics and weeks as bars.
+local function stats(gc)
+  local W, H, PAD = T.W(), T.H(), T.PAD
+  local st = S.stats
+  T.titleBar(gc, { "Solvr", "Study stats" }, T.ACCENT, "esc back")
+  local top = T.BAR + 2
+  gc:clipRect("set", 0, top, W, H - top)
+  local y0 = top + 4 - S.scroll
+  local y = y0
+  local cur = ST.weekKey(ST.now())
+  local weekN = 0
+  if cur and st.w[cur] then for _, v in pairs(st.w[cur]) do weekN = weekN + v end end
+  T.font(gc, 11, "b"); T.col(gc, T.TEXT)
+  gc:drawString(st.n .. " solved" .. (cur and ("   " .. weekN .. " this week") or ""), PAD, y, "top")
+  y = y + 18
+  local function bars(head, list, maxN, nameOf, colorOf)
+    T.font(gc, 10, "b"); T.col(gc, T.ACCENT); gc:drawString(head, PAD, y, "top"); y = y + 15
+    local best = 1
+    for _, r in ipairs(list) do best = math.max(best, r[2]) end
+    local labW = 118
+    for i, r in ipairs(list) do
+      if i > maxN then break end
+      T.font(gc, 9); T.col(gc, T.TEXT)
+      local label = nameOf(r[1])
+      while #label > 1 and gc:getStringWidth(label) > labW - 4 do label = label:sub(1, #label - 1) end
+      gc:drawString(label, PAD, y, "top")
+      T.col(gc, colorOf(r[1]))
+      local bw = math.max(2, math.floor((W - 2 * PAD - labW - 30) * r[2] / best))
+      gc:fillRect(PAD + labW, y + 2, bw, 8)
+      T.col(gc, T.MUTED); gc:drawString(tostring(r[2]), PAD + labW + bw + 4, y, "top")
+      y = y + 13
+    end
+    y = y + 4
+  end
+  if st.n == 0 then
+    y = T.para(gc, "Nothing yet. Every problem you solve is counted here, by topic and week. It is kept on the calculator and solvr-link can read it.", PAD, y, W - 2 * PAD, T.MUTED, 9, "r", 12)
+  else
+    bars("By topic", ST.ranked(st.g), 11, function(n) return n end, function(n) local g = C.groups[n]; return g and g.color or T.ACCENT end)
+    bars("Most used", ST.ranked(st.s), 6, function(id) local s = C.byId(id); return s and s.name or id end, function(id) local s = C.byId(id); return s and C.groupOf(s).color or T.ACCENT end)
+    local wl = ST.weeks(st)
+    if #wl > 0 then bars("By week", wl, 8, function(w) return w end, function() return T.ACCENT end) end
+  end
+  gc:clipRect("reset")
+  S.scrollMax = math.max(0, y - y0 - (H - top) + 8)
+  T.scrollbar(gc, top, H - top, y - y0 + 8, S.scroll)
 end
 
 local function scrollText(gc, crumbs, items, footer)
@@ -997,14 +1045,14 @@ local function guide(gc)
     end
   end
   items[#items + 1] = { head = "Shortcut words" }
-  items[#items + 1] = { text = "slope line par perp std si int for ineq sys vtx disc cs qf fac exp(and) expo(nents) simp div syn classify rat excl rad dom inv comp table function consecutive mixture percent interest" }
+  items[#items + 1] = { text = "slope line par perp std si int for ineq sys vtx disc cs qf fac exp(and) expo(nents) simp div syn classify rat excl rad dom inv comp table graph quadreg expreg powreg lnreg function consecutive mixture percent interest" }
   scrollText(gc, { "Help", "Guide" }, items)
 end
 
 ---------------------------------------------------------------- dispatch
 local SCREENS = {
   splash = splash, home = home, group = group, form = form, pick = pick, result = result, steps = steps,
-  reason = reason, graph = graph, formula = formula, teach = teach, compare = compare, settings = settings, about = about,
+  reason = reason, stats = stats, graph = graph, formula = formula, teach = teach, compare = compare, settings = settings, about = about,
   news = news, license = license, credits = credits, inbox = inbox, inboxItem = inboxItem, help = help, guide = guide,
 }
 

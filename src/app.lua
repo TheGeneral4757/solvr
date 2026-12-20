@@ -8,6 +8,7 @@ local CM = req("compare")
 local MD = req("mathdraw")
 local SC = req("screens")
 local S = req("state")
+local ST = req("study")
 
 local function redraw() platform.window:invalidate() end
 -- Flag the document as modified so closing it asks "Save changes?" (Lua can't save by itself).
@@ -144,6 +145,8 @@ local function show(res, text, id)
   S.fv, S.fi = S.settings.stepMode == 3, 1
   S.last = { text = text, id = id }
   S.rawText = text
+  local sv = id and C.byId(id)
+  if sv and not S.noStat then ST.count(S.stats, id, sv.group, ST.now()); changed() end
   local v = variant()
   if v then S.lastAnswer = v.answer end
   remember(id)
@@ -226,7 +229,12 @@ local function multiGo(d)
   local i = m.i + d
   if i < 1 or i > #m.parts then return end
   m.i = i
-  if not solveText(m.parts[i]) then
+  m.seen = m.seen or { true }
+  S.noStat = m.seen[i] -- a problem already solved once is not counted again
+  m.seen[i] = true
+  local solved = solveText(m.parts[i])
+  S.noStat = nil
+  if not solved then
     S.res = { title = "Problem " .. i, variants = { { label = "", answer = S.err or "Couldn't solve", steps = {} } } }
     S.var, S.mode, S.err = 1, "result", nil
   end
@@ -426,7 +434,7 @@ local function openInbox(sel)
   push("inboxItem")
 end
 
-local OVERLAY = { help = 1, guide = 1, formula = 1, graph = 1, teach = 1, compare = 1, settings = 1, about = 1, news = 1, inbox = 1, inboxItem = 1, license = 1, credits = 1, reason = 1 }
+local OVERLAY = { help = 1, guide = 1, formula = 1, graph = 1, teach = 1, compare = 1, settings = 1, about = 1, news = 1, inbox = 1, inboxItem = 1, license = 1, credits = 1, reason = 1, stats = 1 }
 local function back()
   local m = S.mode
   if OVERLAY[m] then pop()
@@ -599,7 +607,9 @@ local resultKeys = {
     local cur = S.places[s.id] or S.settings.places
     S.places[s.id] = ({ [1] = 3, [3] = 4, [4] = 5 })[cur] or 1
     local var, mode, scrollY = S.var, S.mode, S.scroll
+    S.noStat = true -- same problem again, not a new solve
     runSolver(s, I.read(S.last.text), S.last.text)
+    S.noStat = nil
     S.mode, S.scroll = mode, scrollY
     if S.res.variants[var] then S.var = var end
     local i = S.places[s.id]
@@ -667,7 +677,7 @@ function on.charIn(ch)
   elseif m == "compare" then
     edInsert(S.cmp.ed, ch); S.cmp.msg = nil
   elseif m == "about" then
-    if ch == "1" then push("license") elseif ch == "2" then push("credits") end
+    if ch == "1" then push("license") elseif ch == "2" then push("credits") elseif ch == "3" then push("stats") end
   elseif m == "inbox" then
     local n = tonumber(ch)
     if n and n >= 1 and S.inbox[n] then openInbox(n) end
@@ -944,7 +954,7 @@ function on.save()
     for k, v in pairs(vals) do if type(v) == "string" or type(v) == "number" then o[k] = v end end
     forms[id] = o
   end
-  return { v = 3, inbox = S.inbox, link = S.link, hist = S.hist, text = S.box.text, settings = S.settings, recent = S.recent, memory = S.memory, forms = forms, lastAnswer = S.lastAnswer, places = S.places }
+  return { v = 3, inbox = S.inbox, link = S.link, hist = S.hist, text = S.box.text, settings = S.settings, recent = S.recent, memory = S.memory, forms = forms, lastAnswer = S.lastAnswer, places = S.places, stats = S.stats.n > 0 and S.stats or nil }
 end
 
 -- Saved-data size estimate in bytes (strings, 8 per number, 1 per boolean, 4 per table entry).
@@ -1004,6 +1014,7 @@ function on.restore(t)
   if type(t.memory) == "table" then for k, v in pairs(t.memory) do if type(v) == "number" then S.memory[k] = v end end end
   if type(t.forms) == "table" then for k, v in pairs(t.forms) do if type(v) == "table" and C.byId(k) then S.forms[k] = v end end end
   if type(t.lastAnswer) == "string" then S.lastAnswer = t.lastAnswer end
+  S.stats = ST.clean(t.stats) -- a save without stats starts at zero
   if type(t.places) == "table" then for k, v in pairs(t.places) do if type(v) == "number" and v >= 1 and v <= 8 then S.places[k] = v end end end
 end
 

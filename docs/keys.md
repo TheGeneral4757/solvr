@@ -23,6 +23,14 @@ Solvr is built for the keypad: digits pick things, and letters are only needed f
 | `enter` | Solve what is in the box. |
 | `up` / `down` | Recent problem types (box empty), or typing history (while typing). |
 
+## About
+
+| Key | Does |
+|---|---|
+| `enter` | What's new. |
+| `1` / `2` | License / credits. |
+| `3` | Study stats: how many problems you solved, by topic, solver and week. |
+
 ## Guided form
 
 | Key | Does |
@@ -52,7 +60,8 @@ Forms remember what you typed last time. Brackets close themselves. A live 2D pr
 | `9` | Rounding: Auto, 1, 2, 3 decimal places. |
 | `0` | Edit the problem and solve again. |
 | `left` / `right` | Other answer form or method (slope-intercept / standard / point-slope, factoring / formula / completing the square, inequality / interval / set-builder, decimal). |
-| `tab` | Steps all at once, or one at a time. |
-| `8` / `2` | One at a time: step back / forward. |
+| `tab` | Steps all at once, one at a time, or focus view (also a Settings > Step mode choice). |
+| `8` / `2` | One at a time or focus view: step back / forward. |
+| `up` / `down`, `enter` | Focus view: the finished steps fold to one line each and a "3 of 7" counter in the title bar moves with the arrows. `enter` (or a touch in the middle) opens that step's full reasoning: why, the operation, the step before. `left` / `right` there move to the other steps, `esc` goes back. |
 | `(` / `)` | Previous / next problem when you typed several separated by `;`. |
 | letters | Start typing a new problem. |

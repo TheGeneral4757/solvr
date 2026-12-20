@@ -98,6 +98,11 @@ impl Server {
         self.with_dev(|d| ops::read_state(d))
     }
 
+    #[tool(description = "Study stats from the calculator: problems solved in total and this ISO week, by solver, by topic (group) and by week (last 8). Read-only. Use it to suggest what to review or practise.")]
+    pub fn study_stats(&self) -> Result<CallToolResult, ErrorData> {
+        self.with_dev(|d| ops::study_stats(d))
+    }
+
     #[tool(description = "Put a note or worked problem in the calculator's Inbox (written by claude). Safe to call without asking.")]
     pub fn send_note(&self, Parameters(a): Parameters<NoteArg>) -> Result<CallToolResult, ErrorData> {
         self.with_dev(|d| ops::send_note(&self.lib, d, &a.title, &a.body, a.kind.as_deref().unwrap_or("note"), BY))
