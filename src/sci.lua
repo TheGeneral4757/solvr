@@ -131,7 +131,7 @@ def("s", 1, "T", true); def("min", 60, "T"); def("h", 3600, "T"); def("hr", 3600
 def("L", 1e-3, "L3", true); def("l", 1e-3, "L3"); def("gal", 3.785411784e-3, "L3"); def("qt", 9.46352946e-4, "L3"); def("cc", 1e-6, "L3")
 def("mol", 1, "N", true); def("M", 1000, "N L-3", true) -- molar: mol/L
 def("K", 1, "K"); def("C", 1, "K", false, 273.15); def("F", 5 / 9, "K", false, 459.67)
-def("Pa", 1, "M L-1 T-2", true); def("atm", 101325, "M L-1 T-2"); def("mmHg", 133.322, "M L-1 T-2"); def("torr", 133.322, "M L-1 T-2")
+def("Pa", 1, "M L-1 T-2", true); def("atm", 101325, "M L-1 T-2"); def("mmHg", 101325 / 760, "M L-1 T-2"); def("torr", 101325 / 760, "M L-1 T-2")
 def("psi", 6894.757, "M L-1 T-2"); def("bar", 1e5, "M L-1 T-2", true)
 def("J", 1, "M L2 T-2", true); def("cal", 4.184, "M L2 T-2", true); def("Cal", 4184, "M L2 T-2"); def("eV", 1.602176634e-19, "M L2 T-2", true)
 def("Wh", 3600, "M L2 T-2", true); def("W", 1, "M L2 T-3", true); def("hp", 745.7, "M L2 T-3")
