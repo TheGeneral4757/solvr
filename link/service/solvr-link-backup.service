@@ -1,0 +1,8 @@
+[Unit]
+Description=Back up the TI-Nspire (Solvr) on plug-in
+
+[Service]
+Type=oneshot
+# the calculator needs a few seconds after plug-in before it answers
+ExecStartPre=/bin/sleep 5
+ExecStart=%h/.local/bin/solvr-link-backup.sh

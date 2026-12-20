@@ -1,0 +1,2 @@
+# TI-Nspire CX II (0451:e022): give the logged-in user access and run a backup when it is plugged in.
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="0451", ATTR{idProduct}=="e022", TAG+="uaccess", TAG+="systemd", ENV{SYSTEMD_USER_WANTS}="solvr-link-backup.service"
