@@ -82,6 +82,8 @@ On the calculator, press the group's digit on the home screen, then the solver's
 | 3 | Rational exponents | `8^(2/3)` | x^(1/n) = nth root of x; x^(m/n) = (nth root of x)^m; x^(-a) = 1/x^a |
 | 4 | Solve a radical equation | `√(x+3)=x-3` | Get the root alone; Square both sides; Check every answer (squaring can add fake ones) |
 | 5 | Solve an exponential equation | `2^(x+1)=32` | Same base: if b^m = b^n then m = n; Write numbers as powers: 8 = 2^3, 27 = 3^3, 1/9 = 3^(-2); (b^m)^n = b^(mn) |
+| 6 | Sig figs (also in Chem) | `sig figs 0.004050` | Nonzero digits count; Zeros between digits count; Leading zeros don't count; Trailing zeros count only with a decimal point; x and /: fewest sig figs; + and -: fewest decimal places |
+| 7 | Scientific notation | `sci 0.000520` | a * 10^n with 1 <= a < 10; Big numbers: n > 0. Small numbers: n < 0; Move the point n places |
 
 ## 9 Functions
 
@@ -114,3 +116,21 @@ On the calculator, press the group's digit on the home screen, then the solver's
 | 3 | Mixture | `mixture 10 at 50% with 20% to make 30%` | amount * percent + amount * percent = total * percent |
 | 4 | Percent problems | `what is 15% of 80` | part = percent * whole; percent = part / whole * 100; % change = (new - old) / old * 100 |
 | 5 | Simple interest | `interest 500 at 4% for 3 years` | I = P * r * t; Total A = P + I; r as a decimal: 4% = 0.04 |
+
+## 1 Chem
+
+| Key | Solver | Type in the box | Formulas (key 3) |
+|---|---|---|---|
+| 1 | Periodic table (screen) |  |  |
+| 2 | Sig figs | `sig figs 0.004050` | Nonzero digits count; Zeros between digits count; Leading zeros don't count; Trailing zeros count only with a decimal point; x and /: fewest sig figs; + and -: fewest decimal places |
+| 3 | Scientific notation (also in Exponents & radicals) | `sci 0.000520` | a * 10^n with 1 <= a < 10; Big numbers: n > 0. Small numbers: n < 0; Move the point n places |
+| 4 | Unit conversion (also in Physics) | `5.0 km to m` | Multiply by a factor equal to 1: (new unit)/(old unit); Old units cancel; F = 9/5 C + 32, K = C + 273.15 |
+
+## 3 Physics
+
+| Key | Solver | Type in the box | Formulas (key 3) |
+|---|---|---|---|
+| 1 | Sig figs (also in Chem) | `sig figs 0.004050` | Nonzero digits count; Zeros between digits count; Leading zeros don't count; Trailing zeros count only with a decimal point; x and /: fewest sig figs; + and -: fewest decimal places |
+| 2 | Scientific notation (also in Exponents & radicals) | `sci 0.000520` | a * 10^n with 1 <= a < 10; Big numbers: n > 0. Small numbers: n < 0; Move the point n places |
+| 3 | Unit conversion | `5.0 km to m` | Multiply by a factor equal to 1: (new unit)/(old unit); Old units cancel; F = 9/5 C + 32, K = C + 273.15 |
+| 4 | Constants (card) |  |  |

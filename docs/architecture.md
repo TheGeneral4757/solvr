@@ -23,7 +23,9 @@ flowchart LR
 | `src/fmt.lua` | Turns polynomials and numbers into text. |
 | `src/input.lua` | Reads the smart box text into a context (`ctx`): points, equations, expressions, inequalities, functions, hint words. |
 | `src/core.lua` | Version, subjects (`C.subjects`: Math, Science, Earth, Computer, Notes) and their groups (`C.groups` is the flat list over all subjects), the solver registry, `C.choose`, and step helpers (`C.step`, `C.isolate`, `C.check`, ...). |
-| `src/solvers/*.lua` | The solvers, one file per group. |
+| `src/sci.lua` | Science number system: sig figs, rounding, scientific notation, units and conversion (SI factor + dimensions), constants, reading `name = value unit` from the typed text. |
+| `src/chemdata.lua` | All 118 elements (mass, place in the table, properties for the periodic table), formula parser (`CD.parse("Ca(OH)2")`), molar mass, electron configurations. |
+| `src/solvers/*.lua` | The solvers, one file per group (Science: `science.lua` shared tools, `chem.lua`, `chemsol.lua`, `bio.lua`, `physics.lua`). |
 | `src/theme.lua` | Dark and light themes (`T.setTheme`), subject accent (`T.setAccent`), the logo, colors, fonts, title bar, boxes, scrollbar. |
 | `src/mathdraw.lua` | Lays out and draws plain-text math as 2D math (stacked fractions, powers, roots, subscripts). |
 | `src/graph.lua` | Curves (solid or dashed), points, dashed asymptotes, open-circle holes, a fixed window, and number lines. |
@@ -31,6 +33,7 @@ flowchart LR
 | `src/compare.lua` | Checks a typed answer against the result. |
 | `src/state.lua` | Shared app state and settings. |
 | `src/study.lua` | Study stats: counts solves by solver, topic and ISO week (`docs/state.md`). |
+| `src/ptable.lua` | The periodic table screen (Chem key 1): colors by property, arrows, enter opens the element look-up. |
 | `src/notes.lua` | Notes: saved list, folders, reader (headings, lists, bold, solver links), quick note, search, pinned. `S.openNotes(id?)` opens it, `S.pinnedNotes()` lists pinned notes, `N.home` draws the Notes subject home. |
 | `src/screens.lua` | One painter per screen, plus the touch hit areas. |
 | `src/app.lua` | Nspire event handlers, navigation, menu, save/restore. |
@@ -70,3 +73,10 @@ Optional: `strike` (byte ranges to cross out), `grid` (a table: `head`, `rows`, 
 ## Subjects and the Notes hook
 
 Home shows a subject bar. `S.subject` indexes `C.subjects`; left/right change it. A solver registers with `group = "<group name>"` (names are unique across subjects). The Notes subject draws with `SC.notes_home(gc, y)` in `src/screens.lua` (called from `home`, `y` is the first free row); `SC.notes_home` calls `N.home` in `src/notes.lua`.
+
+## Science: cards, shared solvers, screens
+
+- A group list holds solvers, cards and screens. `C.card { id, group, name, body }` adds a reference card: note text that opens read-only in the notes reader (notes search finds cards too). An entry with `screen = "<mode>"` opens that screen (the periodic table).
+- `also = { "Group", ... }` lists a solver in more groups (sig figs is in Chem, Physics and Exponents & radicals). Its home is still `group`.
+- The native menu (toolpalette) shows only Math groups: the calculator refuses more than about 12 menus of 11 items. Science is reached from the subject bar.
+- Science solvers read `ctx.raw` with `src/sci.lua` (`X.assigns`, `X.quantities`) and round answers to the inputs' sig figs.
