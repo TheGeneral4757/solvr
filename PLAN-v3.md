@@ -113,7 +113,7 @@ Name may change. Rust workspace: one `core` library and its front ends. Every fe
 - **CLI**: every command can print `--json`. Replaces the upload part of `deploy.sh`.
 - **MCP server**: send files, read history/settings/state, install updates, read the log. Claude may send without asking but must ask before deleting anything on the calc.
 - Packages: Linux binary and AUR package, Windows `.exe`. Self-update can wait for the GUI.
-- Open (2026-12-19): the Windows release job fails at msys2 setup ("target not found: mingw-w64-x86_64-libusb"). 3.0.0 currently ships Linux `solvr-link` and `Solvr.tns` only.
+- Windows release build fixed 2026-12-20 (UCRT64 libusb, GNU Rust host, sed patch on libnspire-sys 0.3.4 MSVC-only code; vendor the crate if it is bumped). v3.0.0 has the Windows zip.
 
 ### Calculator side for v3.0
 - `on.save` gets `v = 3` and a stable, documented layout (`docs/state.md`) so the PC can read and write it. `on.restore` keeps reading v2 saves.
