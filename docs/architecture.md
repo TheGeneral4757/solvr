@@ -30,6 +30,7 @@ flowchart LR
 | `src/teach.lua` | Builds the 5 teach pages from a result. |
 | `src/compare.lua` | Checks a typed answer against the result. |
 | `src/state.lua` | Shared app state and settings. |
+| `src/notes.lua` | Notes: saved list, folders, reader (headings, lists, bold, solver links), quick note, search, pinned. `S.openNotes(id?)` opens it, `S.pinnedNotes()` lists pinned notes, `N.home` draws the Notes subject home. |
 | `src/screens.lua` | One painter per screen, plus the touch hit areas. |
 | `src/app.lua` | Nspire event handlers, navigation, menu, save/restore. |
 
@@ -67,4 +68,4 @@ Optional: `strike` (byte ranges to cross out), `grid` (a table: `head`, `rows`, 
 
 ## Subjects and the Notes hook
 
-Home shows a subject bar. `S.subject` indexes `C.subjects`; left/right change it. A solver registers with `group = "<group name>"` (names are unique across subjects). The Notes subject draws with `SC.notes_home(gc, y)` in `src/screens.lua` (called from `home`, `y` is the first free row); the notes lane replaces that function.
+Home shows a subject bar. `S.subject` indexes `C.subjects`; left/right change it. A solver registers with `group = "<group name>"` (names are unique across subjects). The Notes subject draws with `SC.notes_home(gc, y)` in `src/screens.lua` (called from `home`, `y` is the first free row); `SC.notes_home` calls `N.home` in `src/notes.lua`.

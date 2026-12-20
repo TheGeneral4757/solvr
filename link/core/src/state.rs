@@ -14,7 +14,7 @@ pub fn read(dev: &dyn Device) -> Result<Option<State>> {
 }
 
 /// Download, apply `f` to the state (an empty one if none was saved), write it back, upload.
-fn modify(dev: &dyn Device, f: impl FnOnce(&mut Map<String, Value>) -> Result<()>) -> Result<()> {
+pub(crate) fn modify(dev: &dyn Device, f: impl FnOnce(&mut Map<String, Value>) -> Result<()>) -> Result<()> {
     let bytes = dev.download(PATH)?;
     let mut st = match tns::read_state(&bytes)? {
         Some(Value::Object(m)) => m,

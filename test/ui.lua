@@ -222,10 +222,10 @@ expect(paint(), "Computer"); expect(paint(), "By task")
 key("arrowKey", "right"); expect(paint(), "Chem"); expect(paint(), "Physics")
 key("charIn", "3"); expect(paint(), "Nothing here yet"); key("escapeKey")
 key("arrowKey", "right"); expect(paint(), "No Earth tools yet")
-key("arrowKey", "right"); key("arrowKey", "right"); expect(paint(), "No notes yet")
+key("arrowKey", "right"); key("arrowKey", "right"); expect(paint(), "Quick note")
 assert(on.save().subject == "Notes", "subject not saved")
 key("arrowKey", "right"); expect(paint(), "Lines") -- wraps to Math
-key("arrowKey", "left"); expect(paint(), "No notes yet"); key("arrowKey", "left"); key("arrowKey", "left"); key("arrowKey", "left")
+key("arrowKey", "left"); expect(paint(), "Quick note"); key("arrowKey", "left"); key("arrowKey", "left"); key("arrowKey", "left")
 on.restore({ subject = "Science" }); expect(paint(), "Bio"); on.restore({ subject = "nope" }); expect(paint(), "Bio")
 on.restore({ v = 2 }); key("arrowKey", "left"); expect(paint(), "Lines")
 -- typing keeps the arrows for the cursor; a non-empty box does not switch subjects
@@ -289,6 +289,31 @@ about(); ab = paint(); expect(ab, "James Thiessen. GPL-3.0. No warranty."); expe
 expect(key("charIn", "1"), "Free software"); expect(paint(), "trademark of Texas Instruments"); key("arrowKey", "down"); key("escapeKey")
 expect(key("charIn", "2"), "Olivier Armand"); expect(paint(), "libnspire"); key("escapeKey"); expect(paint(), "enter: what")
 expect(ab, "Last backup: never"); expect(ab, "unknown, plug in to"); home()
+
+-- notes: restore (old saves still load), home, folders, reader, solver link, pin, quick note, search
+on.restore({ v = 3, hist = { "x+1=2" } }); assert(type(on.save().notes) == "table" and #on.save().notes.list == 0, "no notes in old save")
+on.restore({ subject = "Notes", notes = { list = {
+  { id = "math/quad", f = "math", t = "Quadratic formula", b = "# Quadratics\n- Use **b^2-4ac** first\n- Then [solve it](solvr:quadratic) here\n1. one\n2. two\n\nPlain words that go on long enough to wrap around the screen width at least once or twice more.", p = true },
+  { id = "math/sheet", f = "math", t = "Algebra formulas", k = "f", b = "- [Vertex](solvr:vertex)\n- [Disc](solvr:discriminant)" },
+  { id = "q1", f = "other", t = "buy graph paper", b = "buy graph paper", u = true },
+  { id = "q1", f = "other", t = "dup", b = "x" }, { id = 4, f = "math", t = "bad" }, "junk" } } })
+assert(#on.save().notes.list == 3, "notes not cleaned")
+local nh = paint(); expect(nh, "Pinned"); expect(nh, "Quadratic formula")
+key("arrowKey", "down"); expect(key("enterKey"), "Quadratics") -- pinned entry on the home screen opens the note
+key("escapeKey"); expect(paint(), "Quick note")
+expect(key("charIn", "1"), "Algebra formulas"); expect(paint(), "formulas")
+local rd = key("enterKey"); expect(rd, "[1]"); expect(rd, "Vertex"); expect(rd, "2 solver")
+expect(key("charIn", "2"), "Discriminant") -- link 2 opens that solver's form
+home(); key("charIn", "1"); key("arrowKey", "down"); key("enterKey"); expect(paint(), "Quadratics"); expect(paint(), "b^2-4ac"); expect(paint(), "[1]")
+key("arrowKey", "down"); key("arrowKey", "up")
+expect(key("tabKey"), "Unpinned"); expect(key("tabKey"), "pinned")
+home(); key("charIn", "9"); expect(paint(), "Quick note"); typeText("check ch 5 homework"); key("enterKey")
+assert(#on.save().notes.list == 4 and on.save().notes.list[4].u == true, "capture not stored")
+home(); key("charIn", "5"); expect(paint(), "unsynced")
+key("enterKey"); key("backspaceKey"); expect(paint(), "again"); key("backspaceKey"); assert(#on.save().notes.list == 3, "delete")
+home(); key("charIn", "8"); typeText("homework"); expect(paint(), "check ch 5 homework"); typeText("zzz"); expect(paint(), "No match"); key("clearKey"); key("escapeKey")
+home(); key("charIn", "7"); key("escapeKey"); home()
+on.restore({ subject = "Math" })
 
 -- state changes flag the document so closing it asks to save
 home(); marked = 0

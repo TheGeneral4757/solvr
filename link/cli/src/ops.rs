@@ -1,9 +1,9 @@
 //! Every command as a function returning one JSON value. The CLI and the MCP server both call these.
 
 use anyhow::{anyhow, bail, Context, Result};
-use core_link::{backup, log, state, storage, update, usb::Device};
+use core_link::{backup, log, notes, state, storage, update, usb::Device};
 use serde_json::{json, Map, Value};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 pub const REPO: &str = "TheGeneral4757/solvr";
 const CREDITS: &str = include_str!(concat!(env!("OUT_DIR"), "/credits.txt"));
@@ -145,3 +145,35 @@ pub fn credits() -> Value {
     json!({"credits": v})
 }
 
+
+/// Notes library folder: `--notes`, else `$SOLVR_NOTES`, else `<lib>/notes`.
+pub fn notes_dir(lib: &Path, flag: Option<&Path>) -> PathBuf {
+    flag.map(PathBuf::from).or_else(|| std::env::var_os("SOLVR_NOTES").map(PathBuf::from)).unwrap_or_else(|| lib.join("notes"))
+}
+
+/// Pull quick notes into the library, then write the library onto the calculator.
+pub fn notes_sync(lib: &Path, dir: &Path, dev: &dyn Device, by: &str) -> Result<Value> {
+    let r = notes::sync(dev, dir)?;
+    log::write(lib, by, "notes-sync", &format!("sent {} pulled {}", r["sent"], r["pulled"].as_array().map_or(0, |a| a.len())))?;
+    Ok(r)
+}
+
+/// Notes on the calculator, or (`library`, or no calculator given) in the library folder.
+pub fn notes_list(dir: &Path, dev: Option<&dyn Device>, library: bool) -> Result<Value> {
+    match dev {
+        Some(d) if !library => notes::list_calc(d),
+        _ => notes::list_library(dir),
+    }
+}
+
+/// Write a new note into the library; with a calculator, sync it right away.
+#[allow(clippy::too_many_arguments)]
+pub fn notes_add(lib: &Path, dir: &Path, dev: Option<&dyn Device>, folder: &str, title: &str, body: &str, pinned: bool, sheet: bool, by: &str) -> Result<Value> {
+    let id = notes::add(dir, folder, title, body, pinned, sheet)?;
+    log::write(lib, by, "notes-add", &id)?;
+    let sync = match dev {
+        Some(d) => Some(notes_sync(lib, dir, d, by)?),
+        None => None,
+    };
+    Ok(json!({"id": id, "synced": sync.is_some(), "sync": sync}))
+}

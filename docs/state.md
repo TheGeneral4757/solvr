@@ -27,6 +27,7 @@ Rules:
 | `lastAnswer` | string | calc | `ans` |
 | `places` | table solver id -> number | calc | Per-solver decimal places override (1..8) |
 | `subject` | string | calc | Last home subject: `Math`, `Science`, `Earth`, `Computer` or `Notes`. Unknown or missing = `Math` |
+| `notes` | table | calc, PC rewrites `list` on sync | See Notes below |
 | `inbox` | list of Inbox items | PC adds, calc sets `opened` | What solvr-link sent |
 | `link` | table | PC | See Link below |
 
@@ -59,6 +60,25 @@ Every value is an option index (1-based) into the Settings screen list, except `
 | `date` | string | `YYYY-MM-DD HH:MM`, when sent |
 | `by` | string | `james` or `claude` |
 | `opened` | boolean | Set by the calc when opened |
+
+## Notes
+
+`notes = { list = { note, ... } }`. Short keys keep it small. Caps (the PC skips what does not fit, the calc drops it on restore): 80 notes, 3000 bytes of text per note, 60000 in all, titles 60 bytes. Older saves have no `notes` key: that means no notes.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `id` | string | Library path without `.md` (`math/quadratics`), or `q<time>` for a quick note made on the calc. Unique, max 64 |
+| `f` | string | Folder: `math`, `science`, `earth`, `computer`, `other` |
+| `t` | string | Title |
+| `b` | string | Body, Markdown-lite (below) |
+| `k` | string | `f` = formula sheet. Absent = note |
+| `p` | boolean | Pinned (absent = not). The calc can pin; a pin set on the calc survives a sync (pins are the union of library and calc) |
+| `u` | boolean | Unsynced quick note (typed on the calc, not in the library yet). solvr-link pulls it into the library and the next list has it as a normal note |
+| `d` | string | `YYYY-MM-DD` it was made (quick notes) |
+
+Body the calc draws: `# ` and `## ` headings, `- ` bullets (indent 2 spaces per level, 2 levels), `1. ` numbered lists, `**bold**`, blank lines, and `[label](solvr:solver_id)` which becomes a numbered link (press that digit to open the solver; unknown ids show as plain text). Everything else is plain text. solvr-link removes images, turns web links and `[[wiki]]` links into their text and strips front matter.
+
+Owners: the calc owns `p`, `u` and quick notes it creates; the PC owns everything else in `list` and replaces it on `solvr-link notes sync` (the PC copy is the master). The calc may delete only its own unsynced quick notes.
 
 ## Link (written by the PC)
 

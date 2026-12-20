@@ -103,3 +103,22 @@ fn about_credits_and_text() {
     let (cmd, v) = run(t.path(), &dev, &["info"]).unwrap();
     assert!(human(&cmd, &v).contains("Mock CX II"));
 }
+
+#[test]
+fn notes_commands() {
+    let (t, dev) = setup();
+    let nd = t.path().join("lib-notes");
+    let n = nd.to_str().unwrap();
+    let v = ok(t.path(), &dev, &["--notes", n, "notes", "add", "--title", "Moles", "--body", "- n = m / M", "--folder", "science", "--pin"]);
+    assert_eq!((v["id"].as_str(), v["synced"].as_bool()), (Some("science/moles"), Some(true)));
+    assert!(run(t.path(), &dev, &["--notes", n, "notes", "add", "--title", "Moles", "--body", "x", "--folder", "science"]).is_err());
+    let v = ok(t.path(), &dev, &["--notes", n, "notes", "list"]);
+    assert_eq!((v["source"].as_str(), v["notes"][0]["pinned"].as_bool()), (Some("calculator"), Some(true)));
+    let v = ok(t.path(), &dev, &["--notes", n, "notes", "list", "--library"]);
+    assert_eq!(v["notes"][0]["title"], "Moles");
+    let v = ok(t.path(), &dev, &["--notes", n, "notes", "sync"]);
+    assert_eq!(v["sent"], 1);
+    let v = ok(t.path(), &dev, &["--notes", n, "notes", "add", "--title", "Offline", "--body", "b", "--no-sync"]);
+    assert_eq!(v["synced"], false);
+    assert!(Cli::try_parse_from(["solvr-link", "notes", "add", "--title", "t", "--body", "b", "--folder", "art"]).is_err());
+}

@@ -61,6 +61,27 @@ pub struct LogArg {
     pub n: Option<usize>,
 }
 
+#[derive(Deserialize, JsonSchema)]
+pub struct NotesListArg {
+    /// true: list the PC library folder instead of the calculator (needs no calculator)
+    pub library: Option<bool>,
+}
+#[derive(Deserialize, JsonSchema)]
+pub struct NotesAddArg {
+    /// Note title
+    pub title: String,
+    /// Markdown: # headings, - bullets, 1. numbers, **bold**, [label](solvr:solver_id) links. Up to 3000 bytes.
+    pub body: String,
+    /// math, science, earth, computer or other (default other)
+    pub folder: Option<String>,
+    /// Pin it to the calculator's home screen
+    pub pinned: Option<bool>,
+    /// A formula sheet: lines that link to solvers
+    pub sheet: Option<bool>,
+    /// true: only write the library file, do not touch the calculator
+    pub no_sync: Option<bool>,
+}
+
 fn reply(r: Result<Value>) -> Result<CallToolResult, ErrorData> {
     Ok(match r {
         Ok(v) => CallToolResult::success(vec![ContentBlock::text(v.to_string())]),
@@ -139,6 +160,31 @@ impl Server {
                 "would": format!("replace /Solvr.tns on the calculator with backup '{}' (current copy is saved as a new backup first)", a.name)})));
         }
         self.with_dev(|d| ops::restore(&self.lib, d, &a.name, BY))
+    }
+
+    #[tool(description = "List the user's notes: on the calculator (id, folder, title, pinned, unsynced), or with library=true the PC library folder. No note text.")]
+    pub fn notes_list(&self, Parameters(a): Parameters<NotesListArg>) -> Result<CallToolResult, ErrorData> {
+        let nd = ops::notes_dir(&self.lib, None);
+        if a.library == Some(true) {
+            return reply(ops::notes_list(&nd, None, true));
+        }
+        self.with_dev(|d| ops::notes_list(&nd, Some(d), false))
+    }
+
+    #[tool(description = "Send a Markdown note to the calculator's Notes: writes it into the PC notes library (never overwrites a note) and syncs it onto the calculator. Also pulls the calculator's quick notes into the library. Safe to call without asking.")]
+    pub fn notes_send(&self, Parameters(a): Parameters<NotesAddArg>) -> Result<CallToolResult, ErrorData> {
+        let nd = ops::notes_dir(&self.lib, None);
+        let (f, pin, sheet) = (a.folder.as_deref().unwrap_or("other"), a.pinned == Some(true), a.sheet == Some(true));
+        if a.no_sync == Some(true) {
+            return reply(std::fs::create_dir_all(&self.lib).map_err(Into::into).and_then(|_| ops::notes_add(&self.lib, &nd, None, f, &a.title, &a.body, pin, sheet, BY)));
+        }
+        self.with_dev(|d| ops::notes_add(&self.lib, &nd, Some(d), f, &a.title, &a.body, pin, sheet, BY))
+    }
+
+    #[tool(description = "Pull the calculator's quick notes into the PC notes library as Markdown, then write the whole library onto the calculator. Safe to call without asking.")]
+    pub fn notes_sync(&self) -> Result<CallToolResult, ErrorData> {
+        let nd = ops::notes_dir(&self.lib, None);
+        self.with_dev(|d| ops::notes_sync(&self.lib, &nd, d, BY))
     }
 
     #[tool(description = "Newest lines of the activity log (who did what, james or claude).")]
