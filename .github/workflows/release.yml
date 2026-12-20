@@ -80,6 +80,7 @@ jobs:
           PKG_CONFIG_ALLOW_CROSS: 1 # rust host is MSVC, target is GNU, so pkg-config thinks it is cross
         run: |
           cd link
+          which pkg-config cargo gcc; pkg-config --libs --cflags libusb-1.0; rustc -vV | grep host
           cargo build --release --target x86_64-pc-windows-gnu
           objdump -p target/x86_64-pc-windows-gnu/release/solvr-link.exe | grep "DLL Name"
           cp /ucrt64/bin/libusb-1.0.dll target/x86_64-pc-windows-gnu/release/
