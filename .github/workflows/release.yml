@@ -77,6 +77,9 @@ jobs:
       - run: rustup default stable-x86_64-pc-windows-gnu
       - name: Build
         shell: msys2 {0}
+        env:
+          # libnspire cx2.cpp has an MSVC-only _WIN32 branch (__pragma, own gettimeofday); take its POSIX branch under MinGW
+          CXXFLAGS: -U_WIN32
         run: |
           cd link
           cargo build --release --target x86_64-pc-windows-gnu
