@@ -1,5 +1,6 @@
 -- Mini graph: curves, vertical lines, labeled points, or a number line.
--- spec = { curves = { {f = fn(x)->y} }, vlines = { x }, points = { {x, y, label} },
+-- spec = { curves = { {f = fn(x)->y, dash?} }, vlines = { x }, points = { {x, y, label} },
+--          win = {xmin,xmax,ymin,ymax} (fixed window), asym = { v = {x}, h = {y} } (dashed lines), holes = { {x, y} } (open circles),
 --          numline = { pieces = { {lo, hi, loIn, hiIn} }, marks = { x } } }
 local T = req("theme")
 local F = req("frac")
@@ -27,6 +28,10 @@ function G.fit(spec)
     if lo == INF then lo, hi = -5, 5 end
     local pad = math.max(2, (hi - lo) * 0.4)
     return { xmin = lo - pad, xmax = hi + pad }
+  end
+  if spec.win then
+    local w = spec.win
+    return { xmin = w.xmin, xmax = w.xmax, ymin = w.ymin, ymax = w.ymax }
   end
   local xs, ys = {}, {}
   for _, p in ipairs(spec.points or {}) do xs[#xs + 1] = p[1]; ys[#ys + 1] = p[2] end
@@ -121,6 +126,18 @@ function G.draw(gc, spec, view, x0, y0, w, h, accent)
   local ly = math.max(y0 + 2, math.min(y0 + h - 10, ay + 2))
   gc:drawString(fmtNum(win.xmax - sx), px(win.xmax - sx) - 4, ly, "top")
   gc:drawString(fmtNum(win.ymax - sy), lx, py(win.ymax - sy) - 4, "top")
+  -- asymptotes: dashed lines
+  local function dashed(x1, y1, x2, y2)
+    local len = math.max(math.abs(x2 - x1), math.abs(y2 - y1))
+    for t = 0, len - 5, 9 do
+      local a, b = t / len, math.min(t + 5, len) / len
+      gc:drawLine(x1 + (x2 - x1) * a, y1 + (y2 - y1) * a, x1 + (x2 - x1) * b, y1 + (y2 - y1) * b)
+    end
+  end
+  gc:setPen("thin", "smooth")
+  T.col(gc, T.WARN)
+  for _, xv in ipairs(spec.asym and spec.asym.v or {}) do dashed(px(xv), y0, px(xv), y0 + h) end
+  for _, yv in ipairs(spec.asym and spec.asym.h or {}) do dashed(x0, py(yv), x0 + w, py(yv)) end
   -- curves
   gc:setPen("medium", "smooth")
   local colors = { accent, T.WARN, T.OK }
@@ -128,9 +145,10 @@ function G.draw(gc, spec, view, x0, y0, w, h, accent)
     T.col(gc, c.color or colors[(ci - 1) % #colors + 1])
     local lastX, lastY
     for i = 0, w do
+      if c.dash and math.floor(i / 6) % 2 == 1 then lastY = nil end
       local x = win.xmin + (win.xmax - win.xmin) * i / w
       local ok, y = pcall(c.f, x)
-      if ok and y and y == y and math.abs(y) < 1e9 then
+      if ok and y and y == y and math.abs(y) < 1e9 and not (c.dash and math.floor(i / 6) % 2 == 1) then
         local X, Y = x0 + i, py(y)
         if lastY and math.abs(Y - lastY) < h then gc:drawLine(lastX, lastY, X, Y) end
         lastX, lastY = X, Y
@@ -143,6 +161,11 @@ function G.draw(gc, spec, view, x0, y0, w, h, accent)
     T.col(gc, accent); gc:drawLine(px(xv), y0, px(xv), y0 + h)
   end
   gc:setPen("thin", "smooth")
+  for _, hp in ipairs(spec.holes or {}) do
+    local X, Y = px(hp[1]), py(hp[2])
+    T.col(gc, T.BG); gc:fillArc(X - 4, Y - 4, 8, 8, 0, 360)
+    T.col(gc, accent); gc:drawArc(X - 4, Y - 4, 8, 8, 0, 360)
+  end
   -- points
   T.font(gc, 9)
   for _, p in ipairs(spec.points or {}) do

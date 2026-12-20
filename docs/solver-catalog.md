@@ -93,6 +93,7 @@ On the calculator, press the group's digit on the home screen, then the solver's
 | 4 | Table of values | `table f(x)=x^2-2x -2..3` | Pick x values, put each in, write down y |
 | 5 | Domain and range | `domain f(x)=1/(x-2)` | Domain: all x that are allowed; No dividing by 0; No square root of a negative; Range: all y values that come out |
 | 6 | Is it a function? | `function (1,2) (2,3) (1,4)` | A function: every x has only ONE y; Points: no x repeats with a different y; Graph: vertical line test |
+| 7 | Graph |x|, exponential, rational | `graph y=\|x-2\|+1` | Absolute value: y = a\|x - h\| + k, corner (h, k); Exponential: y = a*b^x + k, asymptote y = k; Rational: bottom = 0 gives a vertical asymptote; Top degree < bottom: y = 0. Same degree: ratio of leading numbers |
 
 ## 0 Stats
 

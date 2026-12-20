@@ -753,5 +753,43 @@ do
   end
 end
 
+---------------------------------------------------------------- graphs: |x|, exponential, rational
+do
+  local r = run("graph y=|x-2|+1")
+  ok(r and ans(r) == "Vertex (2, 1), opens up" and r.graph.points[1][1] == 2, "graph abs fixed -> " .. tostring(r and ans(r)))
+  r = run("graph f(x)=2*3^(x-1)-4")
+  ok(r and ans(r):find("Horizontal asymptote y = -4", 1, true) and r.graph.asym.h[1] == -4 and r.graph.win, "graph exp fixed -> " .. tostring(r and ans(r)))
+  r = run("y=1/(x-2)+3")
+  ok(r and ans(r) == "Vertical asymptote x = 2; horizontal y = 3" and r.graph.asym.v[1] == 2, "graph rational no keyword -> " .. tostring(r and ans(r)))
+  r = run("graph y=(x^2-1)/(x-1)")
+  ok(r and ans(r):find("hole (1, 2)", 1, true) and r.graph.holes[1][2] == 2, "graph rational hole")
+  r = run("graph y=(x^2+1)/x")
+  ok(r and ans(r):find("slant y = x", 1, true) and r.graph.curves[2].dash, "graph slant asymptote")
+  r = run("graph y=|x|+x")
+  ok(r and ans(r) == "See the graph", "graph abs odd shape falls back to a table")
+  r = run("graph y=2^(x^2)")
+  ok(r and ans(r) == "See the graph", "graph unusual exponent falls back")
+  local bt = C.byId("graphFn").form.build
+  ok(bt({ f = "2^x" }) == "graph y=2^x", "graph form build")
+  ok(run("graph y=x^2") == nil or run("graph y=x^2").title ~= nil, "graph y=x^2 still handled elsewhere")
+  for case = 1, 60 do
+    local a, h, k = nz(-4, 4), rint(-6, 6), rint(-6, 6)
+    local text = string.format("graph y=%d|x%s%d|%s%d", a, h <= 0 and "+" or "-", math.abs(h), k < 0 and "-" or "+", math.abs(k))
+    local rs = run(text)
+    ok(rs and ans(rs):find("Vertex (" .. h .. ", " .. k .. ")", 1, true) and ans(rs):find(a > 0 and "opens up" or "opens down"), text .. " -> " .. tostring(rs and ans(rs)))
+    local b = ({ 2, 3, 5, 10 })[rint(1, 4)]
+    local ea, eb = nz(-3, 3), rint(-3, 3)
+    text = string.format("graph y=%d*%d^(x%s%d)%s%d", ea, b, eb < 0 and "-" or "+", math.abs(eb), k < 0 and "-" or "+", math.abs(k))
+    rs = run(text)
+    ok(rs and rs.graph.asym.h[1] == k, text .. " asymptote -> " .. tostring(rs and rs.graph.asym.h and rs.graph.asym.h[1]))
+    local p, q = rint(-5, 5), rint(-5, 5)
+    if p ~= q then
+      text = string.format("graph y=(x%s%d)/(x%s%d)", p <= 0 and "+" or "-", math.abs(p), q <= 0 and "+" or "-", math.abs(q))
+      rs = run(text)
+      ok(rs and rs.graph.asym.v and rs.graph.asym.v[1] == q and rs.graph.asym.h[1] == 1, text .. " asymptotes")
+    end
+  end
+end
+
 print(string.format("%d passed, %d failed", pass, fail))
 os.exit(fail == 0 and 0 or 1)

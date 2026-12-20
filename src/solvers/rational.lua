@@ -388,4 +388,6 @@ C.add {
   end,
 }
 
+C.ratRaw, C.ratReduce = rf, reduce -- used by the graph solver
+
 return true

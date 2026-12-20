@@ -63,6 +63,7 @@ local HINTS = {
   { "systems?", "system" }, { "sys", "system" },
   { "slope", "slope" },
   { "line", "line" },
+  { "graph", "graph" }, { "plot", "graph" }, { "sketch", "graph" },
   { "solve", "solve" },
 }
 
