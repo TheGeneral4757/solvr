@@ -70,8 +70,8 @@ jobs:
       # libusb comes from msys2 (rusb 0.6 bundled copy fails to unpack on Windows); the DLL ships in the zip.
       - uses: msys2/setup-msys2@v2
         with:
-          msystem: MINGW64
-          install: mingw-w64-x86_64-gcc mingw-w64-x86_64-libusb mingw-w64-x86_64-pkgconf
+          msystem: UCRT64
+          install: mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-libusb mingw-w64-ucrt-x86_64-pkgconf
           path-type: inherit
       - run: rustup target add x86_64-pc-windows-gnu
       - name: Build
@@ -80,7 +80,7 @@ jobs:
           cd link
           cargo build --release --target x86_64-pc-windows-gnu
           objdump -p target/x86_64-pc-windows-gnu/release/solvr-link.exe | grep "DLL Name"
-          cp /mingw64/bin/libusb-1.0.dll target/x86_64-pc-windows-gnu/release/
+          cp /ucrt64/bin/libusb-1.0.dll target/x86_64-pc-windows-gnu/release/
       - name: Package
         run: |
           d=solvr-link-windows-x86_64
