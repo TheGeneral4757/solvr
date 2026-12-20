@@ -548,7 +548,7 @@ Domain, Kingdom, Phylum, Class, Order, Family, Genus, Species
 - Big group has many different kinds. Species is the smallest.
 
 ## Binomial naming (Linnaeus)
-- Two names: Genus species, like *Homo sapiens*.
+- Two names: Genus species, like Homo sapiens (italic when typed).
 - Genus is capitalized, species is lower case. Written in italics or underlined.
 - Same genus means close relatives.
 - A **species** can breed and make fertile young.
