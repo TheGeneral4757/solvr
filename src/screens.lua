@@ -510,16 +510,21 @@ local function steps(gc)
   local f = F()
   local r, v = S.res, S.variant()
   local acc = accentOf(S.solverId)
-  T.titleBar(gc, { r.title, #r.variants > 1 and v.label or "steps" }, acc, (S.one and "one at a time" or "all steps") .. (S.explain and " + explain" or ""))
+  local fv = S.fv
+  local fi = fv and math.max(1, math.min(S.fi or 1, #v.steps)) or nil
+  T.titleBar(gc, { r.title, #r.variants > 1 and v.label or "steps" }, acc,
+    fv and (fi .. " of " .. #v.steps) or ((S.one and "one at a time" or "all steps") .. (S.explain and " + explain" or "")))
   local top = T.BAR + 2
   local numW = 15
   local x0 = PAD + numW
   local avail = W - x0 - PAD - 4
   local count = S.one and math.max(1, S.shown) or #v.steps
   count = math.min(count, #v.steps)
+  local from, total = 1, count
+  if fv then from, count, total = fi, fi, #v.steps end -- focus view: one open step, the rest folded
   -- equals column
   local eqX = 0
-  for i = 1, count do
+  for i = from, count do
     local l = splitEq(v.steps[i][2])
     if l then
       local L = MD.layout(gc, l, f.math, false)
@@ -529,6 +534,36 @@ local function steps(gc)
   gc:clipRect("set", 0, top, W, H - top)
   local y = top + 3 - S.scroll
   local y0 = y
+  if fv and fi > 1 then
+    -- finished steps: one line each (number, label, math), the last few only
+    local rowH = f.small + 6
+    local first = math.max(1, fi - 5)
+    if first > 1 then
+      T.font(gc, f.small); T.col(gc, T.MUTED)
+      gc:drawString("... " .. (first - 1) .. " earlier", x0, y, "top")
+      y = y + rowH
+    end
+    for i = first, fi - 1 do
+      local st = v.steps[i]
+      hitArea(PAD, y - 1, W - 2 * PAD, rowH, { fstep = i })
+      T.font(gc, f.small); T.col(gc, T.MUTED)
+      gc:drawString(tostring(i), PAD, y, "top")
+      gc:drawString(st[1] or "", x0, y, "top")
+      local lw = gc:getStringWidth(st[1] or "") + 10
+      local m = MD.pretty(st[2] or "")
+      T.col(gc, T.dim(T.TEXT, 0.6))
+      local room = avail - lw
+      if st.grid or m == "" then m = st.grid and "(table)" or ""
+      elseif gc:getStringWidth(m) > room then
+        while #m > 1 and gc:getStringWidth(m .. "...") > room do m = m:sub(1, #m - 1) end
+        m = m .. "..."
+      end
+      gc:drawString(m, x0 + lw, y, "top")
+      T.col(gc, T.LINE); gc:fillRect(x0, y + rowH - 3, avail, 1)
+      y = y + rowH
+    end
+    y = y + 3
+  end
   local prevL, prevR
   local paper = S.settings.work ~= 2
   local soft = T.dim(acc, 0.75)
@@ -544,9 +579,9 @@ local function steps(gc)
     gc:drawString(ct, rx, y, "top")
     return y + f.small
   end
-  for i = 1, count do
+  for i = from, count do
     local s = v.steps[i]
-    local nxt = i < count and v.steps[i + 1] or nil
+    local nxt = i < total and v.steps[i + 1] or nil
     local chain = paper and not S.explain and nxt and nxt.change
     local math_ = s[2] or ""
     if s.section then
@@ -635,7 +670,12 @@ local function steps(gc)
     if not chain then T.col(gc, T.LINE); gc:fillRect(x0, y - 2, avail, 1) end
     y = y + 2
   end
-  if S.one and S.shown < #v.steps then
+  if fv and fi < #v.steps then
+    hitArea(0, y, W, H - y, { fnext = true })
+    T.font(gc, 9); T.col(gc, T.MUTED)
+    gc:drawString("2 next step   8 back   enter: why this step", PAD, y + 2, "top")
+    y = y + 16
+  elseif S.one and S.shown < #v.steps then
     T.font(gc, 9); T.col(gc, T.MUTED)
     gc:drawString("enter or 2: next step (" .. math.max(1, S.shown) .. "/" .. #v.steps .. ")   8 back", PAD, y + 2, "top")
     y = y + 16
@@ -646,6 +686,56 @@ local function steps(gc)
   local content = y - y0 + 4
   S.scrollMax = math.max(0, content - (H - top))
   T.scrollbar(gc, top, H - top, content, S.scroll, acc)
+end
+
+---------------------------------------------------------------- one step in full
+local function reason(gc)
+  local W, H, PAD = T.W(), T.H(), T.PAD
+  local f = F()
+  local r, v = S.res, S.variant()
+  local acc = accentOf(S.solverId)
+  local i = math.max(1, math.min(S.fi or 1, #v.steps))
+  local st = v.steps[i]
+  T.titleBar(gc, { r.title, "step " .. i .. " of " .. #v.steps }, acc, "esc back")
+  local top = T.BAR + 4
+  local y = top - S.scroll
+  local y0 = y
+  local avail = W - 2 * PAD - 6
+  gc:clipRect("set", 0, T.BAR, W, H - T.BAR - 13)
+  if st.section then
+    T.font(gc, f.text, "b"); T.col(gc, acc)
+    gc:drawString(st.section, PAD, y, "top"); y = y + f.text + 6
+  end
+  T.font(gc, f.text, "b"); T.col(gc, T.TEXT)
+  gc:drawString(st[1] or "", PAD, y, "top"); y = y + f.text + 6
+  if st.grid then
+    y = gridStep(gc, st.grid, PAD, y, avail, f, acc) + 4
+  elseif st[2] and st[2] ~= "" then
+    local L = MD.layout(gc, MD.pretty(st[2]), f.answer, true, avail)
+    local col = st.check == "ok" and T.OK or (st.check == "bad" and T.BAD or T.TEXT)
+    MD.draw(gc, L, PAD + 4, y, { color = col })
+    y = y + L.h + 8
+  end
+  if st.change then
+    T.font(gc, f.small, "b"); T.col(gc, T.dim(acc, 0.9))
+    gc:drawString("Do to both sides: " .. changeText(st.change), PAD, y, "top"); y = y + f.small + 6
+  end
+  T.font(gc, f.small, "b"); T.col(gc, T.MUTED)
+  gc:drawString("Why", PAD, y, "top"); y = y + f.small + 3
+  y = T.para(gc, ((st.why or "This step writes down the result of the one before it."):gsub("%^2", "\194\178"):gsub("%^3", "\194\179")), PAD, y, avail, T.TEXT, f.text, "r", f.text + 4) + 4
+  local prev = v.steps[i - 1]
+  if prev and not prev.grid and prev[2] and prev[2] ~= "" then
+    T.font(gc, f.small, "b"); T.col(gc, T.MUTED)
+    gc:drawString("Step before", PAD, y, "top"); y = y + f.small + 3
+    local L = MD.layout(gc, MD.pretty(prev[2]), f.math, false, avail)
+    MD.draw(gc, L, PAD + 4, y, { color = T.dim(T.TEXT, 0.6) })
+    y = y + L.h + 6
+  end
+  gc:clipRect("reset")
+  S.scrollMax = math.max(0, y - y0 - (H - T.BAR - 13 - 4))
+  T.scrollbar(gc, T.BAR, H - T.BAR - 13, y - y0 + 4, S.scroll, acc)
+  T.font(gc, 7); T.col(gc, T.MUTED)
+  gc:drawString("left/right other step   up/down scroll   esc back", PAD, H - 12, "top")
 end
 
 ---------------------------------------------------------------- graph, formula, teach, compare
@@ -875,12 +965,13 @@ local HELP = {
   result = { tip = "The answer is in the box. Press enter for the work.",
     keys = { { "enter", "show steps" }, { "1", "explain on/off" }, { "3", "formula card" }, { "4", "copy answer" }, { "5", "teach me" },
       { "6", "compare my answer" }, { "7", "graph" }, { "9", "decimal places: auto, 1, 2, 3" }, { "0", "edit and solve again" }, { "left/right", "other form or method" },
-      { "tab", "steps all at once / one at a time" }, { "8 / 2", "step back / forward (one at a time)" }, { "( )", "other problems (when you typed several)" }, { "letters", "start a new problem" } } },
+      { "tab", "steps all at once / one at a time / focus" }, { "8 / 2", "step back / forward (one at a time, focus)" }, { "enter", "focus: why this step" }, { "( )", "other problems (when you typed several)" }, { "letters", "start a new problem" } } },
   graph = { tip = "The graph fits the important points. Move around to see more.", keys = { { "arrows", "move" }, { "+ -", "zoom in / out" }, { "esc", "back" } } },
   teach = { tip = "A short lesson with your numbers.", keys = { { "enter right", "next page" }, { "left", "previous page" }, { "esc", "back" } } },
   compare = { tip = "Type the answer you got. Different forms of the same answer count as a match.", keys = { { "enter", "check" }, { "esc", "back" } } },
   settings = { tip = "Settings are saved with the document.", keys = { { "up/down", "pick a setting" }, { "left/right", "change it" } } },
 }
+HELP.reason = { tip = "One step, explained.", keys = { { "left/right", "other step" }, { "up/down", "scroll" }, { "esc", "back" } } }
 HELP.steps = HELP.result
 HELP.formula = HELP.result
 
@@ -913,7 +1004,7 @@ end
 ---------------------------------------------------------------- dispatch
 local SCREENS = {
   splash = splash, home = home, group = group, form = form, pick = pick, result = result, steps = steps,
-  graph = graph, formula = formula, teach = teach, compare = compare, settings = settings, about = about,
+  reason = reason, graph = graph, formula = formula, teach = teach, compare = compare, settings = settings, about = about,
   news = news, license = license, credits = credits, inbox = inbox, inboxItem = inboxItem, help = help, guide = guide,
 }
 

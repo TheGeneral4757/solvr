@@ -141,6 +141,7 @@ local function show(res, text, id)
   S.mode = "result"
   S.explain = S.settings.explain
   S.one = S.settings.stepMode == 2
+  S.fv, S.fi = S.settings.stepMode == 3, 1
   S.last = { text = text, id = id }
   S.rawText = text
   local v = variant()
@@ -425,7 +426,7 @@ local function openInbox(sel)
   push("inboxItem")
 end
 
-local OVERLAY = { help = 1, guide = 1, formula = 1, graph = 1, teach = 1, compare = 1, settings = 1, about = 1, news = 1, inbox = 1, inboxItem = 1, license = 1, credits = 1 }
+local OVERLAY = { help = 1, guide = 1, formula = 1, graph = 1, teach = 1, compare = 1, settings = 1, about = 1, news = 1, inbox = 1, inboxItem = 1, license = 1, credits = 1, reason = 1 }
 local function back()
   local m = S.mode
   if OVERLAY[m] then pop()
@@ -459,6 +460,12 @@ end
 
 local function stepMax() local v = variant(); return v and #v.steps or 0 end
 
+-- Focus view: move the open step, clamped.
+local function focusGo(d)
+  S.fi = math.max(1, math.min(stepMax(), (S.fi or 1) + d))
+  S.scroll = 0
+end
+
 local function startCompare()
   S.cmp = { ed = { text = "", cur = 0 }, msg = nil }
   push("compare")
@@ -482,7 +489,7 @@ local SETTINGS = {
   { k = "lineForm", name = "Line form", opts = { "Slope-intercept", "Standard", "Point-slope" } },
   { k = "numbers", name = "Numbers", opts = { "Fractions", "Decimals" } },
   { k = "explain", name = "Steps open in", opts = { "Answer-key", "Explain" }, bool = true },
-  { k = "stepMode", name = "Step mode", opts = { "All at once", "One at a time" } },
+  { k = "stepMode", name = "Step mode", opts = { "All at once", "One at a time", "Focus" } },
   { k = "size", name = "Font size", opts = { "Small", "Normal", "Large" } },
   { k = "sysMethod", name = "Systems method", opts = { "Auto", "Substitution", "Elimination" } },
   { k = "quadMethod", name = "Quadratic method", opts = { "Auto", "Factor", "Formula", "Complete square" } },
@@ -577,11 +584,13 @@ local resultKeys = {
   ["7"] = openGraph,
   ["0"] = editProblem,
   ["8"] = function()
-    if S.mode == "steps" and S.one then S.shown = math.max(1, S.shown - 1) else scroll(-30) end
+    if S.mode == "steps" and S.fv then focusGo(-1)
+    elseif S.mode == "steps" and S.one then S.shown = math.max(1, S.shown - 1) else scroll(-30) end
   end,
   ["2"] = function()
-    if S.mode == "result" then go("steps"); S.shown = S.one and 1 or 0; return end
-    if S.one then S.shown = math.min(stepMax(), S.shown + 1); S.scroll = S.scrollMax or 0 else scroll(30) end
+    if S.mode == "result" then go("steps"); S.shown = S.one and 1 or 0; S.fi = 1; return end
+    if S.fv then focusGo(1)
+    elseif S.one then S.shown = math.min(stepMax(), S.shown + 1); S.scroll = S.scrollMax or 0 else scroll(30) end
   end,
   ["9"] = function()
     -- cycle Auto / 1 / 2 / 3 places for this solver and solve again
@@ -649,6 +658,8 @@ function on.charIn(ch)
   elseif m == "graph" then
     if ch == "+" then G.zoom(S.gview, 0.7) elseif ch == "-" then G.zoom(S.gview, 1.4)
     elseif ch == "7" then pop() elseif ch == "?" then push("help") end
+  elseif m == "reason" then
+    if ch == "8" then focusGo(-1) elseif ch == "2" then focusGo(1) end
   elseif m == "formula" then
     if ch == "3" then pop() end
   elseif m == "teach" then
@@ -695,9 +706,10 @@ function on.enterKey()
     local s = S.list[S.sel]
     if s then S.mode = "home"; runSolver(s, S.ctx, S.ctxText) end
   elseif m == "result" then
-    go("steps"); S.shown = S.one and 1 or 0
+    go("steps"); S.shown = S.one and 1 or 0; S.fi = 1
   elseif m == "steps" then
-    if S.one and S.shown < stepMax() then S.shown = S.shown + 1; S.scroll = S.scrollMax or 0 end
+    if S.fv then push("reason")
+    elseif S.one and S.shown < stepMax() then S.shown = S.shown + 1; S.scroll = S.scrollMax or 0 end
   elseif m == "teach" then
     if S.teach.page < #S.teach.pages then S.teach.page = S.teach.page + 1; S.scroll = 0 else pop() end
   elseif m == "compare" then
@@ -735,7 +747,10 @@ function on.tabKey()
     else S.focus = not S.focus; S.rsel = 0 end
   elseif m == "form" then if not formMove(1) then formMove(1 - S.form.idx) end
   elseif m == "result" or m == "steps" then
-    S.one = not S.one
+    -- all at once -> one at a time -> focus -> all at once
+    if S.fv then S.fv, S.one = false, false
+    elseif S.one then S.one, S.fv, S.fi = false, true, 1
+    else S.one = true end
     S.shown = S.one and 1 or 0
     S.scroll = 0
     if m == "result" then go("steps") end
@@ -828,6 +843,11 @@ function on.arrowKey(k)
       S.var = (S.var - 1 + (k == "left" and -1 or 1)) % n + 1
       S.scroll = 0
       if S.one then S.shown = 1 end
+      S.fi = 1
+    elseif S.fv and m == "steps" then focusGo(k == "up" and -1 or 1)
+    elseif k == "up" then scroll(-30) else scroll(30) end
+  elseif m == "reason" then
+    if k == "left" then focusGo(-1) elseif k == "right" then focusGo(1)
     elseif k == "up" then scroll(-30) else scroll(30) end
   elseif m == "graph" then
     if k == "left" then G.pan(S.gview, -0.2, 0) elseif k == "right" then G.pan(S.gview, 0.2, 0)
@@ -887,12 +907,16 @@ function on.mouseDown(x, y)
     elseif m == "settings" and hit.row then S.ssel = hit.row; settingCycle(SETTINGS[hit.row], 1)
     elseif (m == "result") and hit.variant then
       on.arrowKey(hit.variant); return
+    elseif m == "steps" and hit.fstep then S.fi = hit.fstep; S.scroll = 0
+    elseif m == "steps" and hit.fnext then focusGo(1)
     elseif hit.key then on.charIn(hit.key); return
     end
   elseif m == "result" then on.enterKey(); return
   elseif m == "steps" or m == "help" or m == "guide" or m == "teach" or m == "news" or m == "inboxItem" or m == "license" or m == "credits" then
     local H = platform.window:height()
-    if y < H / 3 then scroll(-40) elseif y > H * 2 / 3 then scroll(40)
+    if m == "steps" and S.fv then
+      if y < H / 3 then focusGo(-1) elseif y > H * 2 / 3 then focusGo(1) else push("reason") end
+    elseif y < H / 3 then scroll(-40) elseif y > H * 2 / 3 then scroll(40)
     elseif m == "steps" then on.enterKey(); return
     elseif m == "teach" then on.enterKey(); return end
   elseif m == "splash" then go("home")
