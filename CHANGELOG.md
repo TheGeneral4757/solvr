@@ -2,6 +2,19 @@
 
 All notable changes to Solvr. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions: [SemVer](https://semver.org/).
 
+## [3.2.0] - 2026-12-20
+### Added
+- Science subject with Chem, Bio and Physics. Every solver has steps, a guided form, a formula card and teach mode. Answers keep the right sig figs.
+- Science number system: units (`5.0 km to m`, `g/mL`, `mi/h`, `C`/`F`/`K`), scientific notation (`3.0x10^8`, `6.02e23`, the EE key), constants, and `P = 2.0 atm V = 3.50 L` style input.
+- Sig figs tool (count, round, and the x/÷ and +/- rules) and scientific notation, also listed under Math (Exponents & radicals).
+- Chem: periodic table screen with 8 color views (category, electronegativity, radius, ionization energy, melting, boiling, state, mass), element look-up, electron configurations with orbital diagrams, molar mass, percent composition, mole conversions, naming compounds both ways, equation balancing, stoichiometry, limiting reagent, percent yield, ideal and combined gas laws, molarity, dilution, pH, Lewis structures and VSEPR shapes.
+- Bio: Punnett squares (one gene, two genes, sex-linked) and cards: organelles, cell types, mitosis, meiosis, photosynthesis, respiration, DNA and protein synthesis, body systems, taxonomy, genetics, ecology and vocab.
+- Physics: motion, projectiles, forces, inclines, energy and power, Ohm's law, series and parallel circuits, waves, Snell's law, lenses and mirrors, momentum, collisions and heat, plus a formula card for each topic, SI units and constants.
+- Reference cards open in the notes reader, and notes search finds them.
+- Chemical formulas draw with subscripts (H2O, Fe2O3).
+### Changed
+- The native menu lists only the Math groups (the calculator refuses bigger menus). Science is on the subject bar.
+
 ## [3.1.0] - 2026-12-20
 ### Added
 - Subject bar on the home screen: Math, Science, Earth, Computer, Notes. Left/right switches subject, digits open its groups, and the last subject is remembered. Science, Earth and Computer tools arrive in 3.2 and 3.3.

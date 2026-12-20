@@ -101,6 +101,16 @@ Type a problem the way the worksheet writes it, or pick it from a menu and fill 
 | 0 | Statistics | linear regression: line of best fit, sums table, residuals, predictions |
 | menu | Word problems | consecutive integers, distance/rate/time, mixture, percent, simple interest |
 
+Science (right arrow on the home screen):
+
+| Key | Group | Examples |
+|---|---|---|
+| 1 | Chem | periodic table, elements, electron configurations, molar mass, moles, naming, balancing, stoichiometry, gas laws, molarity, pH, Lewis and VSEPR |
+| 2 | Bio | Punnett squares, plus cards for cells, division, energy, DNA, body systems, taxonomy and vocab |
+| 3 | Physics | motion, projectiles, forces, energy, circuits, waves and optics, momentum, heat, formula cards |
+
+Sig figs, scientific notation and unit conversion work in every science group.
+
 Every solver, with what to type: [docs/solver-catalog.md](docs/solver-catalog.md).
 
 ## Install
@@ -165,8 +175,8 @@ Full guide with every command, the MCP tools and where backups are kept: [docs/s
 |---|---|---|
 | 2.1 | Released | Linear regression, rounding, paper-style work, smart box hints |
 | **3.0 Link** | **Released** | solvr-link, MCP server, updates that keep your data, backup on plug-in, Inbox |
-| 3.1 Subjects and notes | Next | A subject bar, notes, a document viewer, study stats, more regression types, a light theme |
-| 3.2 Science | Planned | Scientific notation and sig figs, chemistry, biology, physics |
+| **3.1 Subjects and notes** | **Released** | A subject bar, notes, a document viewer, study stats, more regression types, a light theme |
+| 3.2 Science | Next | Scientific notation and sig figs, chemistry, biology, physics |
 | 3.3 Earth and computer science | Planned | Astronomy, geologic time, ecology, half-life; number bases, data units, Boolean algebra, networking |
 | 3.4 GUI and packs | Planned | A desktop app for solvr-link, subject packs, turning slides into notes |
 

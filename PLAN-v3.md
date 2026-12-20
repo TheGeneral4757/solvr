@@ -21,7 +21,7 @@ The plan is a few big releases. Link comes first because notes, docs, stats and 
 | **v2.1 Regression and paper work** | Released 2026-12-19 | Stats group (key 0) with linear regression and a grid editor, rounding everywhere, paper-style work, smart box hint, smart line in forms, verb picker in the menu |
 | **v3.0 Link** | Released 2026-12-19 | solvr-link core, CLI (JSON) and MCP server; updates that keep your data; backup on plug-in; activity log; calc-side storage, Inbox, update notice, last backup; repo goes public |
 | **v3.1 Subjects and notes** | Next | Subject bar, notes (hybrid), doc viewer .tns, study stats, more regression types, solver upgrades, focus view in paper mode, light theme and subject colors |
-| **v3.2 Science** | After 3.1 | Science subject: number system, sig fig tool, Chem, Bio, Physics |
+| **v3.2 Science** | Built 2026-12-20, waits on James's calc test | Science subject: number system, sig fig tool, Chem, Bio, Physics |
 | **v3.3 Earth and Computer** | After 3.2 | Earth cards, astronomy, geologic time, ecology, half-life; base conversion, data units, Boolean algebra, networking |
 | **v3.4 GUI and packs** | After 3.3 | Tauri GUI, subject packs, slide/OCR conversion |
 | Later | | Pack editor, public pack sharing, docs website when the repo goes public |
@@ -163,6 +163,8 @@ Built 2026-12-20 (on main, not tagged). Waits on James's real-calc test, mainly:
 ---
 
 ## v3.2 Science
+
+Built 2026-12-20 on branch `v3.2` (not merged, not tagged). Waits on James's real-calc test, mainly: does the 675 KB script load and run in the calculator's memory (3.1 was 446 KB), the periodic table colors and cell text on the real screen, and subscripts in formulas. Not built: drawn diagrams on Bio cards (text only), Lewis structures for molecules with more than one central atom.
 
 Decided with James on 2026-12-19. Science is one subject with three groups: Chem, Bio, Physics. Every solver follows `docs/adding-a-solver.md` (example, form, formula, teach, auto-detect, steps). Reference cards are look-ups, not solvers. No quiz or flashcard mode in any subject.
 
