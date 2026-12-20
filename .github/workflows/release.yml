@@ -78,8 +78,9 @@ jobs:
       - name: Build
         shell: msys2 {0}
         env:
-          # libnspire cx2.cpp has an MSVC-only _WIN32 branch (__pragma, own gettimeofday); take its POSIX branch under MinGW
-          CFLAGS: -U_WIN32 # cc-rs compiles the .cpp with gcc and CFLAGS
+          # libnspire cx2.cpp has an MSVC-only _WIN32 branch (__pragma, its own gettimeofday); make it build under MinGW.
+          # cc-rs compiles the .cpp with gcc and CFLAGS; -U_WIN32 is not usable (breaks ring).
+          CFLAGS: -D__pragma(x)=_Pragma(#x) -Dgettimeofday=nsp_gettimeofday
         run: |
           cd link
           cargo build --release --target x86_64-pc-windows-gnu
