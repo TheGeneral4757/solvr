@@ -1,0 +1,24 @@
+name: Bug report
+description: Wrong answer, wrong steps, a crash or a layout problem
+labels: [bug]
+body:
+  - type: input
+    id: model
+    attributes: {label: Calculator model, placeholder: TI-Nspire CX II CAS}
+    validations: {required: true}
+  - type: input
+    id: os
+    attributes: {label: Calculator OS version}
+    validations: {required: true}
+  - type: input
+    id: version
+    attributes: {label: "Solvr version", description: "Shown on the About screen"}
+    validations: {required: true}
+  - type: textarea
+    id: problem
+    attributes: {label: "The problem you typed", description: "Exactly as typed, or the keys you pressed"}
+    validations: {required: true}
+  - type: textarea
+    id: expected
+    attributes: {label: What happened and what you expected}
+    validations: {required: true}

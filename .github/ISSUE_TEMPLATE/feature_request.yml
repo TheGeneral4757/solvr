@@ -1,0 +1,11 @@
+name: Feature request
+description: A new problem type, key or setting
+labels: [enhancement]
+body:
+  - type: textarea
+    id: want
+    attributes: {label: "What do you want Solvr to do?"}
+    validations: {required: true}
+  - type: textarea
+    id: example
+    attributes: {label: Example problem and the answer or steps you would expect}

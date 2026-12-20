@@ -394,7 +394,7 @@ build.lua  check.sh  deploy.sh
 README: what it is, install (download from Releases, send with TI Connect CE or the `nspire` CLI, add Calculator page if needed), quick start, key reference, solver catalog (table above), dev guide (build/test/deploy/add a solver), credits and license.
 
 ## 7. Build order (each step passes check.sh and is a commit)
-1. git init, tag v1.0.0, private repo, CI, LICENSE, CHANGELOG
+1. git init, tag v1.0.0, CI, LICENSE, CHANGELOG (the repo started private and went public with 3.0)
 2. Rename to Solvr, dark theme, splash, home menu, recent, guided forms, new keys (clear/esc), settings, about
 3. Step `why` lines + explain toggle, 2D renderer, formula card
 4. Mini graph
