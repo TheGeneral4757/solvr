@@ -81,6 +81,15 @@ st = key("charIn", "1"); expect(st, "rise over run")
 key("tabKey"); st = key("charIn", "2"); expect(st, "next step")
 key("charIn", "8")
 key("arrowKey", "right"); key("arrowKey", "left")
+-- focus view: counter moves with the arrows, enter opens the step's reasoning, tab goes back to all at once
+st = key("tabKey"); expect(st, "1 of")
+st = key("charIn", "2"); expect(st, "2 of")
+st = key("arrowKey", "down"); expect(st, "3 of")
+expect(key("enterKey"), "Why")
+expect(key("arrowKey", "left"), "step 2 of")
+key("escapeKey"); expect(paint(), "2 of")
+expect(key("arrowKey", "up"), "1 of")
+key("tabKey"); expect(paint(), "all steps")
 -- formula, graph, teach, compare, copy
 key("escapeKey")
 expect(key("charIn", "3"), "Slope")
@@ -290,6 +299,16 @@ expect(key("charIn", "1"), "Free software"); expect(paint(), "trademark of Texas
 expect(key("charIn", "2"), "Olivier Armand"); expect(paint(), "libnspire"); key("escapeKey"); expect(paint(), "enter: what")
 expect(ab, "Last backup: never"); expect(ab, "unknown, plug in to"); home()
 
+-- study stats: solves are counted, saved, restored, and shown from About (3)
+on.restore({ stats = { n = 3, s = { linreg = 2, quadratic = 1 }, g = { Statistics = 2, Quadratics = 1 }, w = { ["2026-W50"] = { linreg = 2, quadratic = 1 } } } })
+about(); expect(key("charIn", "3"), "3 solved"); expect(paint(), "By topic"); expect(paint(), "2026-W50"); home()
+on.restore({}); on.restore({ stats = "junk" })
+about(); expect(key("charIn", "3"), "0 solved"); expect(paint(), "Nothing yet"); home()
+on.restore({ stats = { n = 1, s = { quadratic = 1 }, g = { Quadratics = 1 }, w = {} } })
+typeText("x^2-5x+6=0"); key("enterKey"); key("charIn", "9") -- rounding re-solve is not a new solve
+assert(on.save().stats.n == 2 and on.save().stats.s.quadratic == 2, "solve counted once, got " .. tostring(on.save().stats and on.save().stats.n))
+home()
+on.restore({ stats = { n = 0, s = {}, g = {}, w = {} } }); assert(on.save().stats == nil, "empty stats saved")
 -- notes: restore (old saves still load), home, folders, reader, solver link, pin, quick note, search
 on.restore({ v = 3, hist = { "x+1=2" } }); assert(type(on.save().notes) == "table" and #on.save().notes.list == 0, "no notes in old save")
 on.restore({ subject = "Notes", notes = { list = {

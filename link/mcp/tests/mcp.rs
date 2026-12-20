@@ -34,10 +34,10 @@ fn json(r: CallToolResult) -> (bool, Value) {
 fn lists_tools() {
     let names: Vec<String> = Server::tool_router().list_all().iter().map(|t| t.name.to_string()).collect();
     for n in ["calc_info", "list_files", "read_state", "send_note", "send_file", "backup", "list_backups",
-        "check_update", "install_update", "restore_backup", "read_log", "list_sent", "send_document", "notes_list", "notes_send", "notes_sync"] {
+        "check_update", "install_update", "restore_backup", "read_log", "list_sent", "study_stats", "send_document", "notes_list", "notes_send", "notes_sync"] {
         assert!(names.iter().any(|x| x == n), "missing {n}");
     }
-    assert_eq!(names.len(), 16);
+    assert_eq!(names.len(), 17);
 }
 
 #[test]
@@ -51,6 +51,13 @@ fn read_state_and_send_note() {
     assert_eq!(st["inbox"][0]["by"], "claude");
     let (_, log) = json(s.read_log(Parameters(LogArg { n: None })).unwrap());
     assert!(log["lines"][0].as_str().unwrap().contains("claude  send-note"));
+}
+
+#[test]
+fn study_stats_reads_zeros_on_a_fresh_save() {
+    let (_t, _dev, s) = setup();
+    let (e, v) = json(s.study_stats().unwrap());
+    assert!(!e && v["total"] == 0 && v["weeks"].as_array().unwrap().is_empty());
 }
 
 #[test]

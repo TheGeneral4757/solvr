@@ -38,6 +38,8 @@ pub enum Cmd {
     Ls { #[arg(default_value = "/")] dir: String },
     /// Print the saved state as JSON
     State,
+    /// What was solved, by topic and week (study stats from the saved state)
+    Stats,
     /// Back up /Solvr.tns and sync link fields
     Backup,
     /// List backups
@@ -116,6 +118,7 @@ pub fn human(cmd: &Cmd, v: &Value) -> String {
         Cmd::Info => format!("{} (OS {}), {} of {} bytes free", s(&v["name"]), s(&v["os"]), v["free"], v["total"]),
         Cmd::Ls { .. } => lines(v, "entries", |e| format!("{}{}  {}", s(&e["name"]), if e["is_dir"] == true { "/" } else { "" }, e["size"])),
         Cmd::State => serde_json::to_string_pretty(v).unwrap(),
+        Cmd::Stats => core_link::study::text(v),
         Cmd::Backup => format!("{} {} ({} bytes)", if v["created"] == true { "saved" } else { "unchanged, latest is" }, s(&v["name"]), v["bytes"]),
         Cmd::Backups => lines(v, "backups", s),
         Cmd::Restore { .. } => format!("restored {}", s(&v["restored"])),
@@ -192,6 +195,7 @@ pub fn execute(cli: &Cli, open: &dyn Fn() -> Result<Box<dyn Device>>) -> Result<
                 Cmd::Info => ops::info(dev)?,
                 Cmd::Ls { dir } => ops::ls(dev, dir)?,
                 Cmd::State => ops::read_state(dev)?,
+                Cmd::Stats => ops::study_stats(dev)?,
                 Cmd::Backup => ops::backup(&lib, dev, by)?,
                 Cmd::Restore { name } => ops::restore(&lib, dev, name, by)?,
                 Cmd::SendNote { title, body, kind } => ops::send_note(&lib, dev, title, body, kind, by)?,

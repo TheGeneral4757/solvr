@@ -632,19 +632,71 @@ C.add {
       if not how then C.check(st, e.la, e.ra, v, P.constVal(R)) end
       return C.one("Exponential equation", nil, ans, st)
     end
-    -- different bases: logs (one side a plain number)
-    local S, c = A, B.base
-    if A.plain then S, c = B, A.base end
-    if (A.plain == B.plain) then error("needs the same base or a plain number on one side", 0) end
-    C.step(st, "Different bases", "use logs", "There's no common base, so take the log of both sides.")
-    local L = math.log(F.num(c)) / math.log(F.num(S.base))
-    C.step(st, "Log both sides", fmt.poly(S.E) .. " = log(" .. tostring(c) .. ")/log(" .. tostring(S.base) .. ")", "log(b^E) = E * log(b), so divide by log(" .. tostring(S.base) .. ").")
-    C.step(st, "Work it out", fmt.poly(S.E) .. " \226\137\136 " .. F.round(L, "%.6g"))
-    local a1 = F.num(P.coef(S.E, { [v] = 1 }))
-    local b1 = F.num(P.coef(S.E, {}))
-    local x = (L - b1) / a1
-    C.step(st, "Solve", v .. " \226\137\136 " .. F.round(x, "%.6g")).key = true
-    return C.one("Exponential equation", nil, v .. " \226\137\136 " .. F.round(x, "%.6g"), st)
+    -- different bases: take ln of both sides
+    if A.plain and B.plain then error("needs a letter in an exponent", 0) end
+    if A.plain then A, B = B, A end -- the side with a letter on the left
+    local ln = function(b) return "ln(" .. tostring(b) .. ")" end
+    local function ex(S) return P.nterms(S.E) > 1 and ("(" .. fmt.poly(S.E) .. ")") or fmt.poly(S.E) end
+    local function fp(c) local t = tostring(c); return t:find("/") and ("(" .. t .. ")") or t end
+    local function pw(S) return S.plain and tostring(S.base) or (fp(S.base) .. "^" .. ex(S)) end
+    -- signed sum of c*ln(b) (and c*v*ln(b)) items as text
+    local function sj(items)
+      local out
+      for _, it in ipairs(items) do
+        if not F.isZero(it.c) then
+          local mag = F.abs(it.c)
+          local k = F.isOne(mag) and "" or fp(mag)
+          local body = it.x and (k .. v .. "*" .. ln(it.b)) or (k == "" and ln(it.b) or (k .. "*" .. ln(it.b)))
+          if not out then out = (F.neg(it.c) and "-" or "") .. body else out = out .. (F.neg(it.c) and " - " or " + ") .. body end
+        end
+      end
+      return out or "0"
+    end
+    local function sideNum(S) return F.num(S.base) end
+    local L1 = math.log(F.num(A.base))
+    local a1, c1 = F.num(P.coef(A.E, { [v] = 1 })), F.num(P.coef(A.E, {}))
+    if a1 == 0 then error("needs a letter in an exponent", 0) end
+    C.step(st, "Different bases", "use ln", "There's no common base, so take the ln of both sides.")
+    C.step(st, "Take ln of both sides", "ln(" .. pw(A) .. ") = ln(" .. pw(B) .. ")", "Whatever is true on both sides stays true after ln.")
+    local x, ans
+    if B.plain then
+      local L2 = math.log(sideNum(B))
+      C.step(st, "Bring the exponent down", ex(A) .. "*" .. ln(A.base) .. " = " .. ln(B.base), "ln(b^E) = E*ln(b).")
+      local t = fmt.poly(A.E)
+      C.step(st, "Divide by " .. ln(A.base), t .. " = " .. ln(B.base) .. "/" .. ln(A.base), "Divide both sides by " .. ln(A.base) .. ".")
+      local q = L2 / L1
+      C.step(st, "Work it out", t .. " " .. "\226\137\136" .. " " .. F.round(q, "%.6g"), "Use the calculator for ln.")
+      x = (q - c1) / a1
+      if not (F.isOne(P.coef(A.E, { [v] = 1 })) and F.isZero(P.coef(A.E, {}))) then
+        C.step(st, "Solve for " .. v, v .. " = (" .. F.round(q, "%.6g") .. " - " .. fmt.paren(P.coef(A.E, {})) .. ")/" .. fmt.paren(P.coef(A.E, { [v] = 1 })) .. " " .. "\226\137\136" .. " " .. F.round(x, "%.6g"))
+      end
+    else
+      local a2, c2 = F.num(P.coef(B.E, { [v] = 1 })), F.num(P.coef(B.E, {}))
+      local L2 = math.log(F.num(B.base))
+      local function side(S) return ex(S) .. "*" .. ln(S.base) end
+      C.step(st, "Bring the exponents down", side(A) .. " = " .. side(B), "ln(b^E) = E*ln(b).")
+      local A1, A0 = P.coef(A.E, { [v] = 1 }), P.coef(A.E, {})
+      local B1, B0 = P.coef(B.E, { [v] = 1 }), P.coef(B.E, {})
+      C.step(st, "Multiply out", sj({ { c = A1, b = A.base, x = true }, { c = A0, b = A.base } }) .. " = " .. sj({ { c = B1, b = B.base, x = true }, { c = B0, b = B.base } }), "Multiply each part of the exponent by its ln.")
+      local den, num = a1 * L1 - a2 * L2, c2 * L2 - c1 * L1
+      local lhs = sj({ { c = A1, b = A.base }, { c = -B1, b = B.base } })
+      local rhs = sj({ { c = B0, b = B.base }, { c = -A0, b = A.base } })
+      C.step(st, "Letter terms left, numbers right", v .. "(" .. lhs .. ") = " .. rhs, "Move the " .. v .. " terms to one side and the plain terms to the other, then factor out " .. v .. ".")
+      if math.abs(den) < 1e-12 then
+        local none = math.abs(num) > 1e-9
+        C.step(st, none and "No x works" or "Always true", "0 = " .. F.round(num, "%.6g"), none and "The " .. v .. " terms cancel and the numbers don't match." or "Both sides are the same for every " .. v .. ".").check = none and "bad" or "ok"
+        return C.one("Exponential equation", nil, none and "No solution" or "All real numbers", st)
+      end
+      C.step(st, "Divide", v .. " = (" .. rhs .. ")/(" .. lhs .. ")", "Divide both sides by the bracket next to " .. v .. ".")
+      x = num / den
+      C.step(st, "Work it out", v .. " = " .. F.round(num, "%.6g") .. "/" .. (den < 0 and ("(" .. F.round(den, "%.6g") .. ")") or F.round(den, "%.6g")) .. " " .. "\226\137\136" .. " " .. F.round(x, "%.6g"))
+    end
+    ans = v .. " \226\137\136 " .. F.round(x, "%.6g")
+    C.step(st, "Answer", ans).key = true
+    local lv, rv = P.evalAst(e.la, { [v] = x }), P.evalAst(e.ra, { [v] = x })
+    C.step(st, "Check " .. v .. " " .. "\226\137\136" .. " " .. F.round(x, "%.4g"), F.round(lv, "%.5g") .. " " .. "\226\137\136" .. " " .. F.round(rv, "%.5g"),
+      "Put it back in: both sides match.").check = math.abs(lv - rv) < 1e-6 * math.max(1, math.abs(lv)) and "ok" or "bad"
+    return C.one("Exponential equation", nil, ans, st)
   end,
 }
 

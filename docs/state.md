@@ -26,6 +26,7 @@ Rules:
 | `forms` | table solver id -> table | calc | Last form values (strings/numbers). The regression grid is one string `"1,2;2,4"` |
 | `lastAnswer` | string | calc | `ans` |
 | `places` | table solver id -> number | calc | Per-solver decimal places override (1..8) |
+| `stats` | table | calc | Study stats. See Study stats below. Absent until something is solved |
 | `subject` | string | calc | Last home subject: `Math`, `Science`, `Earth`, `Computer` or `Notes`. Unknown or missing = `Math` |
 | `notes` | table | calc, PC rewrites `list` on sync | See Notes below |
 | `inbox` | list of Inbox items | PC adds, calc sets `opened` | What solvr-link sent |
@@ -40,7 +41,7 @@ Every value is an option index (1-based) into the Settings screen list, except `
 | `lineForm` | Slope-intercept, Standard, Point-slope |
 | `numbers` | Fractions, Decimals |
 | `explain` | false = Answer-key, true = Explain |
-| `stepMode` | All at once, One at a time |
+| `stepMode` | All at once, One at a time, Focus |
 | `size` | Small, Normal, Large |
 | `sysMethod` | Auto, Substitution, Elimination |
 | `quadMethod` | Auto, Factor, Formula, Complete square |
@@ -48,6 +49,19 @@ Every value is an option index (1-based) into the Settings screen list, except `
 | `work` | Paper, Compact |
 | `arith` | Hide, Show |
 | `theme` | Dark, Light (missing = Dark) |
+
+## Study stats (`stats`)
+
+Counts each solve once (a rounding re-solve or revisiting a problem in a `;` list does not count). Kept small: all-time counts plus the last 8 ISO weeks. Missing or malformed parts read as zero; a save without `stats` restores to zero.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `n` | number | Total solved |
+| `s` | table solver id -> number | Solved per solver, all time |
+| `g` | table group name -> number | Solved per topic (the solver's group, like `Quadratics`), all time |
+| `w` | table `YYYY-Www` -> (table solver id -> number) | Solved per ISO week, newest 8 weeks. Only counted when the calculator clock is set (a time after 2017); otherwise only `n`, `s` and `g` grow |
+
+Example: `stats = { n = 5, s = { quadratic = 3, linreg = 2 }, g = { Quadratics = 3, Stats = 2 }, w = { ["2026-W51"] = { quadratic = 3, linreg = 2 } } }`. solvr-link reads it with `solvr-link stats` (`--json`) and the MCP tool `study_stats`; it never writes it.
 
 ## Inbox item
 

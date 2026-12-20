@@ -1,7 +1,7 @@
 //! Every command as a function returning one JSON value. The CLI and the MCP server both call these.
 
 use anyhow::{anyhow, bail, Context, Result};
-use core_link::{backup, doc, log, notes, state, storage, update, usb::Device};
+use core_link::{backup, doc, log, notes, state, storage, study, update, usb::Device};
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
 
@@ -26,6 +26,11 @@ pub fn ls(dev: &dyn Device, dir: &str) -> Result<Value> {
 
 pub fn read_state(dev: &dyn Device) -> Result<Value> {
     Ok(state::read(dev)?.unwrap_or(Value::Null))
+}
+
+/// What was solved, by solver, topic and ISO week (from the saved state).
+pub fn study_stats(dev: &dyn Device) -> Result<Value> {
+    Ok(study::summarize(&state::read(dev)?.unwrap_or(Value::Null), &study::this_week()))
 }
 
 pub fn backup(lib: &Path, dev: &dyn Device, by: &str) -> Result<Value> {

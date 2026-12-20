@@ -645,5 +645,174 @@ do
   end
 end
 
+---------------------------------------------------------------- curve regressions
+do
+  local r = run("quadreg (1,2) (2,3) (3,6) (4,11)")
+  ok(r and ans(r) == "y = x^2 - 2x + 3" and r.key == "R^2 = 1" and r.note:find("perfect"), "quadreg exact -> " .. tostring(r and ans(r)))
+  r = run("quadratic regression (0,3) (1,2) (2,3) (3,6) find 6")
+  ok(r and r.default == 3 and r.variants[3].answer:find("x(6) = ", 1, true) and r.variants[3].answer:find(" or ", 1, true), "quadreg find x two answers")
+  ok(not pcall(C.byId("quadreg").solve, I.read("quadreg (1,2) (1,3) (2,5)")), "quadreg needs 3 x values")
+  ok(not pcall(C.byId("quadreg").solve, I.read("quadreg (1,2) (2,3)")), "quadreg needs 3 points")
+  r = run("expreg (0,3) (1,6) (2,12) (3,24) predict 4")
+  ok(r and ans(r):find("^y = 3%*2%^x"), "expreg exact -> " .. tostring(r and ans(r)))
+  ok(r and r.variants[#r.variants].answer:find("y(4) = 48", 1, true), "expreg predict")
+  ok(select(3, run("expreg (0,3) (1,-6)")) ~= nil and not run("expreg (0,3) (1,-6)"), "expreg rejects y <= 0")
+  r = run("exponential regression (0,3) (1,6) (2,12) find -1")
+  ok(r and r.variants[#r.variants].steps[1].check == "bad", "expreg find x with y not above 0")
+  r = run("powreg (1,2) (2,16) (3,54) (4,128)")
+  ok(r and ans(r) == "y = 2*x^3", "powreg exact -> " .. tostring(r and ans(r)))
+  ok(not run("powreg (0,1) (1,2)"), "powreg rejects x = 0")
+  r = run("lnreg (1,1) (2,2.386294) (4,3.772589) (8,5.158883)")
+  ok(r and ans(r) == "y = 1 + 2*ln(x)", "lnreg exact -> " .. tostring(r and ans(r)))
+  r = run("log regression (1,1) (2,2.386294) (4,3.772589) find 3")
+  ok(r and r.variants[#r.variants].answer:find("x(3) = 2.71", 1, true), "lnreg find x")
+  ok(run("reg (1,2) (2,4) (3,7)").title == "Linear regression", "plain reg stays linear")
+  local bt = C.byId("quadreg").form.build
+  ok(bt({ rows = "1,2;2,5;3,12", px = "4" }) == "quadreg (1,2) (2,5) (3,12) predict 4", "quadreg form build")
+  -- random: normal equations hold; transformed fits match an independent line fit
+  for case = 1, 60 do
+    local n = rint(3, 10)
+    local xs, ys, pts, used = {}, {}, {}, {}
+    for i = 1, n do
+      local x
+      repeat x = rint(1, 30) / (case % 3 == 0 and 2 or 1) until not used[x]
+      used[x] = true
+      xs[i], ys[i] = x, rint(1, 60) / (case % 4 == 0 and 4 or 1)
+      pts[i] = "(" .. string.format("%g", x) .. "," .. string.format("%g", ys[i]) .. ")"
+    end
+    local body = table.concat(pts, " ")
+    local rs = run("quadreg " .. body)
+    ok(rs, "quadreg " .. body .. " solved")
+    if rs then
+      local f = rs.graph.curves[1].f
+      local g0, g1, g2 = 0, 0, 0
+      for i = 1, n do local e = ys[i] - f(xs[i]); g0, g1, g2 = g0 + e, g1 + e * xs[i], g2 + e * xs[i] ^ 2 end
+      local sc = 1e-6 * (1 + n * 3600)
+      ok(math.abs(g0) < sc and math.abs(g1) < sc * 30 and math.abs(g2) < sc * 900, "quadreg normal equations " .. body)
+    end
+    for kind, cmd in pairs({ exp = "expreg", pow = "powreg", log = "lnreg" }) do
+      local lx, ly = {}, {}
+      for i = 1, n do
+        lx[i] = (kind == "exp") and xs[i] or math.log(xs[i])
+        ly[i] = (kind == "log") and ys[i] or math.log(ys[i])
+      end
+      local m, b = lsq(lx, ly)
+      local rt = run(cmd .. " " .. body)
+      ok(rt, cmd .. " " .. body .. " solved")
+      if rt then
+        local f = rt.graph.curves[1].f
+        for _, x in ipairs({ xs[1], xs[n], 2.5 }) do
+          local want
+          if kind == "exp" then want = math.exp(b + m * x) elseif kind == "pow" then want = math.exp(b + m * math.log(x)) else want = b + m * math.log(x) end
+          ok(math.abs(f(x) - want) < 1e-8 * (1 + math.abs(want)), cmd .. " value " .. body)
+        end
+      end
+    end
+  end
+end
+
+---------------------------------------------------------------- exponential equations, different bases
+do
+  local r = run("3^x=20")
+  ok(r and ans(r) == "x \226\137\136 2.72683" and r.variants[1].steps[3][2] == "x*ln(3) = ln(20)", "expEq 3^x=20 -> " .. tostring(r and ans(r)))
+  r = run("2^(x+1)=5^x")
+  ok(r and ans(r) == "x \226\137\136 0.756471", "expEq 2^(x+1)=5^x -> " .. tostring(r and ans(r)))
+  r = run("20=3^(2x-1)")
+  ok(r and ans(r) == "x \226\137\136 1.86342", "expEq plain number on the left")
+  r = run("(1/2)^x=3")
+  ok(r and ans(r) == "x \226\137\136 -1.58496", "expEq fraction base")
+  r = run("2^x=3^x")
+  ok(r and ans(r) == "x \226\137\136 0", "expEq 2^x=3^x gives 0")
+  local bases = { 2, 3, 5, 7, 11 }
+  for case = 1, 60 do
+    local b1 = bases[rint(1, 5)]
+    local b2
+    repeat b2 = bases[rint(1, 5)] until b2 ~= b1
+    local a1, c1, a2, c2 = nz(-3, 3), rint(-4, 4), nz(-3, 3), rint(-4, 4)
+    local function ex(a, c) return "(" .. a .. "x" .. (c < 0 and "-" or "+") .. math.abs(c) .. ")" end
+    local text = b1 .. "^" .. ex(a1, c1) .. "=" .. b2 .. "^" .. ex(a2, c2)
+    local rs = run(text)
+    ok(rs, text .. " solved")
+    if rs then
+      local a = ans(rs)
+      if a == "No solution" then
+        ok(math.abs(a1 * math.log(b1) - a2 * math.log(b2)) < 1e-9, text .. " no solution")
+      else
+        local x = tonumber(a:match("^x \226\137\136 (.*)$"))
+        ok(x and math.abs((a1 * x + c1) * math.log(b1) - (a2 * x + c2) * math.log(b2)) < 1e-4 * (1 + math.abs(x)), text .. " x = " .. tostring(x))
+      end
+    end
+    local k = rint(2, 500)
+    local t2 = b1 .. "^" .. ex(a1, c1) .. "=" .. k
+    local r2 = run(t2)
+    ok(r2, t2 .. " solved")
+    if r2 and ans(r2):find("\226\137\136") then
+      local x = tonumber(ans(r2):match("^x \226\137\136 (.*)$"))
+      ok(x and math.abs(b1 ^ (a1 * x + c1) - k) < 1e-4 * k, t2 .. " x = " .. tostring(x))
+    end
+  end
+end
+
+---------------------------------------------------------------- graphs: |x|, exponential, rational
+do
+  local r = run("graph y=|x-2|+1")
+  ok(r and ans(r) == "Vertex (2, 1), opens up" and r.graph.points[1][1] == 2, "graph abs fixed -> " .. tostring(r and ans(r)))
+  r = run("graph f(x)=2*3^(x-1)-4")
+  ok(r and ans(r):find("Horizontal asymptote y = -4", 1, true) and r.graph.asym.h[1] == -4 and r.graph.win, "graph exp fixed -> " .. tostring(r and ans(r)))
+  r = run("y=1/(x-2)+3")
+  ok(r and ans(r) == "Vertical asymptote x = 2; horizontal y = 3" and r.graph.asym.v[1] == 2, "graph rational no keyword -> " .. tostring(r and ans(r)))
+  r = run("graph y=(x^2-1)/(x-1)")
+  ok(r and ans(r):find("hole (1, 2)", 1, true) and r.graph.holes[1][2] == 2, "graph rational hole")
+  r = run("graph y=(x^2+1)/x")
+  ok(r and ans(r):find("slant y = x", 1, true) and r.graph.curves[2].dash, "graph slant asymptote")
+  r = run("graph y=|x|+x")
+  ok(r and ans(r) == "See the graph", "graph abs odd shape falls back to a table")
+  r = run("graph y=2^(x^2)")
+  ok(r and ans(r) == "See the graph", "graph unusual exponent falls back")
+  local bt = C.byId("graphFn").form.build
+  ok(bt({ f = "2^x" }) == "graph y=2^x", "graph form build")
+  ok(run("graph y=x^2") == nil or run("graph y=x^2").title ~= nil, "graph y=x^2 still handled elsewhere")
+  for case = 1, 60 do
+    local a, h, k = nz(-4, 4), rint(-6, 6), rint(-6, 6)
+    local text = string.format("graph y=%d|x%s%d|%s%d", a, h <= 0 and "+" or "-", math.abs(h), k < 0 and "-" or "+", math.abs(k))
+    local rs = run(text)
+    ok(rs and ans(rs):find("Vertex (" .. h .. ", " .. k .. ")", 1, true) and ans(rs):find(a > 0 and "opens up" or "opens down"), text .. " -> " .. tostring(rs and ans(rs)))
+    local b = ({ 2, 3, 5, 10 })[rint(1, 4)]
+    local ea, eb = nz(-3, 3), rint(-3, 3)
+    text = string.format("graph y=%d*%d^(x%s%d)%s%d", ea, b, eb < 0 and "-" or "+", math.abs(eb), k < 0 and "-" or "+", math.abs(k))
+    rs = run(text)
+    ok(rs and rs.graph.asym.h[1] == k, text .. " asymptote -> " .. tostring(rs and rs.graph.asym.h and rs.graph.asym.h[1]))
+    local p, q = rint(-5, 5), rint(-5, 5)
+    if p ~= q then
+      text = string.format("graph y=(x%s%d)/(x%s%d)", p <= 0 and "+" or "-", math.abs(p), q <= 0 and "+" or "-", math.abs(q))
+      rs = run(text)
+      ok(rs and rs.graph.asym.v and rs.graph.asym.v[1] == q and rs.graph.asym.h[1] == 1, text .. " asymptotes")
+    end
+  end
+end
+
+---------------------------------------------------------------- study stats
+do
+  local ST = require("study")
+  for _, c in ipairs({ { 1797685200, "2026-W51" }, { 1798808400, "2026-W53" }, { 1735563600, "2025-W01" }, { 1609678800, "2020-W53" }, { 1767272400, "2026-W01" }, { 1582981200, "2020-W09" }, { 1546261200, "2019-W01" }, { 1672578000, "2022-W52" }, { 4107589200, "2100-W09" } }) do
+    ok(ST.weekKey(c[1]) == c[2], "weekKey " .. c[2] .. " got " .. tostring(ST.weekKey(c[1])))
+  end
+  ok(ST.weekKey(nil) == nil, "weekKey without a clock")
+  local st = ST.new()
+  local t0 = 1766145600 -- 2025-12-19
+  for i = 0, 11 do ST.count(st, i % 2 == 0 and "quadratic" or "linreg", i % 2 == 0 and "Quadratics" or "Stats", t0 + i * 7 * 86400) end
+  ST.count(st, "quadratic", "Quadratics", nil)
+  ok(st.n == 13 and st.s.quadratic == 7 and st.s.linreg == 6 and st.g.Quadratics == 7, "stats counts")
+  local nw = 0
+  for _ in pairs(st.w) do nw = nw + 1 end
+  ok(nw == 8, "stats keep 8 weeks, got " .. nw)
+  local weeks = ST.weeks(st)
+  ok(weeks[1][1] > weeks[#weeks][1] and weeks[1][2] == 1, "stats weeks newest first")
+  ok(ST.ranked(st.s)[1][1] == "quadratic", "stats ranked")
+  local c = ST.clean({ n = 5, s = { a = 2, b = "x", [3] = 4 }, g = { G = 3 }, w = { ["2026-W01"] = { a = 1 }, junk = { a = 1 } } })
+  ok(c.n == 5 and c.s.a == 2 and c.s.b == nil and c.g.G == 3 and c.w["2026-W01"].a == 1 and c.w.junk == nil, "stats clean drops bad entries")
+  ok(ST.clean(nil).n == 0 and ST.clean("x").n == 0, "stats clean of nothing")
+end
+
 print(string.format("%d passed, %d failed", pass, fail))
 os.exit(fail == 0 and 0 or 1)

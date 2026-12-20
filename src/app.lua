@@ -9,6 +9,7 @@ local MD = req("mathdraw")
 local N = req("notes")
 local SC = req("screens")
 local S = req("state")
+local ST = req("study")
 local T = req("theme")
 
 local function redraw() platform.window:invalidate() end
@@ -143,8 +144,11 @@ local function show(res, text, id)
   S.mode = "result"
   S.explain = S.settings.explain
   S.one = S.settings.stepMode == 2
+  S.fv, S.fi = S.settings.stepMode == 3, 1
   S.last = { text = text, id = id }
   S.rawText = text
+  local sv = id and C.byId(id)
+  if sv and not S.noStat then ST.count(S.stats, id, sv.group, ST.now()); changed() end
   local v = variant()
   if v then S.lastAnswer = v.answer end
   remember(id)
@@ -227,7 +231,12 @@ local function multiGo(d)
   local i = m.i + d
   if i < 1 or i > #m.parts then return end
   m.i = i
-  if not solveText(m.parts[i]) then
+  m.seen = m.seen or { true }
+  S.noStat = m.seen[i] -- a problem already solved once is not counted again
+  m.seen[i] = true
+  local solved = solveText(m.parts[i])
+  S.noStat = nil
+  if not solved then
     S.res = { title = "Problem " .. i, variants = { { label = "", answer = S.err or "Couldn't solve", steps = {} } } }
     S.var, S.mode, S.err = 1, "result", nil
   end
@@ -440,7 +449,7 @@ local function openInbox(sel)
   push("inboxItem")
 end
 
-local OVERLAY = { help = 1, guide = 1, formula = 1, graph = 1, teach = 1, compare = 1, settings = 1, about = 1, news = 1, inbox = 1, inboxItem = 1, license = 1, credits = 1, notes = 1 }
+local OVERLAY = { help = 1, guide = 1, formula = 1, graph = 1, teach = 1, compare = 1, settings = 1, about = 1, news = 1, inbox = 1, inboxItem = 1, license = 1, credits = 1, notes = 1, reason = 1, stats = 1 }
 local function back()
   local m = S.mode
   if m == "notes" and N.back() then return end
@@ -475,6 +484,12 @@ end
 
 local function stepMax() local v = variant(); return v and #v.steps or 0 end
 
+-- Focus view: move the open step, clamped.
+local function focusGo(d)
+  S.fi = math.max(1, math.min(stepMax(), (S.fi or 1) + d))
+  S.scroll = 0
+end
+
 local function startCompare()
   S.cmp = { ed = { text = "", cur = 0 }, msg = nil }
   push("compare")
@@ -498,7 +513,7 @@ local SETTINGS = {
   { k = "lineForm", name = "Line form", opts = { "Slope-intercept", "Standard", "Point-slope" } },
   { k = "numbers", name = "Numbers", opts = { "Fractions", "Decimals" } },
   { k = "explain", name = "Steps open in", opts = { "Answer-key", "Explain" }, bool = true },
-  { k = "stepMode", name = "Step mode", opts = { "All at once", "One at a time" } },
+  { k = "stepMode", name = "Step mode", opts = { "All at once", "One at a time", "Focus" } },
   { k = "size", name = "Font size", opts = { "Small", "Normal", "Large" } },
   { k = "theme", name = "Theme", opts = { "Dark", "Light" } },
   { k = "sysMethod", name = "Systems method", opts = { "Auto", "Substitution", "Elimination" } },
@@ -609,11 +624,13 @@ local resultKeys = {
   ["7"] = openGraph,
   ["0"] = editProblem,
   ["8"] = function()
-    if S.mode == "steps" and S.one then S.shown = math.max(1, S.shown - 1) else scroll(-30) end
+    if S.mode == "steps" and S.fv then focusGo(-1)
+    elseif S.mode == "steps" and S.one then S.shown = math.max(1, S.shown - 1) else scroll(-30) end
   end,
   ["2"] = function()
-    if S.mode == "result" then go("steps"); S.shown = S.one and 1 or 0; return end
-    if S.one then S.shown = math.min(stepMax(), S.shown + 1); S.scroll = S.scrollMax or 0 else scroll(30) end
+    if S.mode == "result" then go("steps"); S.shown = S.one and 1 or 0; S.fi = 1; return end
+    if S.fv then focusGo(1)
+    elseif S.one then S.shown = math.min(stepMax(), S.shown + 1); S.scroll = S.scrollMax or 0 else scroll(30) end
   end,
   ["9"] = function()
     -- cycle Auto / 1 / 2 / 3 places for this solver and solve again
@@ -622,7 +639,9 @@ local resultKeys = {
     local cur = S.places[s.id] or S.settings.places
     S.places[s.id] = ({ [1] = 3, [3] = 4, [4] = 5 })[cur] or 1
     local var, mode, scrollY = S.var, S.mode, S.scroll
+    S.noStat = true -- same problem again, not a new solve
     runSolver(s, I.read(S.last.text), S.last.text)
+    S.noStat = nil
     S.mode, S.scroll = mode, scrollY
     if S.res.variants[var] then S.var = var end
     local i = S.places[s.id]
@@ -683,6 +702,8 @@ function on.charIn(ch)
   elseif m == "graph" then
     if ch == "+" then G.zoom(S.gview, 0.7) elseif ch == "-" then G.zoom(S.gview, 1.4)
     elseif ch == "7" then pop() elseif ch == "?" then push("help") end
+  elseif m == "reason" then
+    if ch == "8" then focusGo(-1) elseif ch == "2" then focusGo(1) end
   elseif m == "formula" then
     if ch == "3" then pop() end
   elseif m == "teach" then
@@ -690,7 +711,7 @@ function on.charIn(ch)
   elseif m == "compare" then
     edInsert(S.cmp.ed, ch); S.cmp.msg = nil
   elseif m == "about" then
-    if ch == "1" then push("license") elseif ch == "2" then push("credits") end
+    if ch == "1" then push("license") elseif ch == "2" then push("credits") elseif ch == "3" then push("stats") end
   elseif m == "notes" then N.char(ch)
   elseif m == "inbox" then
     local n = tonumber(ch)
@@ -732,9 +753,10 @@ function on.enterKey()
     local s = S.list[S.sel]
     if s then S.mode = "home"; runSolver(s, S.ctx, S.ctxText) end
   elseif m == "result" then
-    go("steps"); S.shown = S.one and 1 or 0
+    go("steps"); S.shown = S.one and 1 or 0; S.fi = 1
   elseif m == "steps" then
-    if S.one and S.shown < stepMax() then S.shown = S.shown + 1; S.scroll = S.scrollMax or 0 end
+    if S.fv then push("reason")
+    elseif S.one and S.shown < stepMax() then S.shown = S.shown + 1; S.scroll = S.scrollMax or 0 end
   elseif m == "teach" then
     if S.teach.page < #S.teach.pages then S.teach.page = S.teach.page + 1; S.scroll = 0 else pop() end
   elseif m == "compare" then
@@ -775,7 +797,10 @@ function on.tabKey()
   elseif m == "notes" then N.tab()
   elseif m == "form" then if not formMove(1) then formMove(1 - S.form.idx) end
   elseif m == "result" or m == "steps" then
-    S.one = not S.one
+    -- all at once -> one at a time -> focus -> all at once
+    if S.fv then S.fv, S.one = false, false
+    elseif S.one then S.one, S.fv, S.fi = false, true, 1
+    else S.one = true end
     S.shown = S.one and 1 or 0
     S.scroll = 0
     if m == "result" then go("steps") end
@@ -875,6 +900,11 @@ function on.arrowKey(k)
       S.var = (S.var - 1 + (k == "left" and -1 or 1)) % n + 1
       S.scroll = 0
       if S.one then S.shown = 1 end
+      S.fi = 1
+    elseif S.fv and m == "steps" then focusGo(k == "up" and -1 or 1)
+    elseif k == "up" then scroll(-30) else scroll(30) end
+  elseif m == "reason" then
+    if k == "left" then focusGo(-1) elseif k == "right" then focusGo(1)
     elseif k == "up" then scroll(-30) else scroll(30) end
   elseif m == "graph" then
     if k == "left" then G.pan(S.gview, -0.2, 0) elseif k == "right" then G.pan(S.gview, 0.2, 0)
@@ -940,12 +970,16 @@ function on.mouseDown(x, y)
     elseif m == "settings" and hit.row then S.ssel = hit.row; settingCycle(SETTINGS[hit.row], 1)
     elseif (m == "result") and hit.variant then
       on.arrowKey(hit.variant); return
+    elseif m == "steps" and hit.fstep then S.fi = hit.fstep; S.scroll = 0
+    elseif m == "steps" and hit.fnext then focusGo(1)
     elseif hit.key then on.charIn(hit.key); return
     end
   elseif m == "result" then on.enterKey(); return
   elseif m == "steps" or m == "help" or m == "guide" or m == "teach" or m == "news" or m == "inboxItem" or (m == "notes" and N.reading()) or m == "license" or m == "credits" then
     local H = platform.window:height()
-    if y < H / 3 then scroll(-40) elseif y > H * 2 / 3 then scroll(40)
+    if m == "steps" and S.fv then
+      if y < H / 3 then focusGo(-1) elseif y > H * 2 / 3 then focusGo(1) else push("reason") end
+    elseif y < H / 3 then scroll(-40) elseif y > H * 2 / 3 then scroll(40)
     elseif m == "steps" then on.enterKey(); return
     elseif m == "teach" then on.enterKey(); return end
   elseif m == "splash" then go("home")
@@ -973,7 +1007,7 @@ function on.save()
     for k, v in pairs(vals) do if type(v) == "string" or type(v) == "number" then o[k] = v end end
     forms[id] = o
   end
-  return { v = 3, inbox = S.inbox, link = S.link, hist = S.hist, text = S.box.text, settings = S.settings, recent = S.recent, memory = S.memory, forms = forms, lastAnswer = S.lastAnswer, places = S.places, subject = C.subjects[S.subject].name, notes = N.save() }
+  return { v = 3, inbox = S.inbox, link = S.link, hist = S.hist, text = S.box.text, settings = S.settings, recent = S.recent, memory = S.memory, forms = forms, lastAnswer = S.lastAnswer, places = S.places, subject = C.subjects[S.subject].name, notes = N.save(), stats = S.stats.n > 0 and S.stats or nil }
 end
 
 -- Saved-data size estimate in bytes (strings, 8 per number, 1 per boolean, 4 per table entry).
@@ -1039,6 +1073,7 @@ function on.restore(t)
   T.setTheme(S.settings.theme)
   T.setAccent(C.subjects[S.subject].color)
   if type(t.lastAnswer) == "string" then S.lastAnswer = t.lastAnswer end
+  S.stats = ST.clean(t.stats) -- a save without stats starts at zero
   if type(t.places) == "table" then for k, v in pairs(t.places) do if type(v) == "number" and v >= 1 and v <= 8 then S.places[k] = v end end end
 end
 

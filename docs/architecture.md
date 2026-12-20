@@ -26,10 +26,11 @@ flowchart LR
 | `src/solvers/*.lua` | The solvers, one file per group. |
 | `src/theme.lua` | Dark and light themes (`T.setTheme`), subject accent (`T.setAccent`), the logo, colors, fonts, title bar, boxes, scrollbar. |
 | `src/mathdraw.lua` | Lays out and draws plain-text math as 2D math (stacked fractions, powers, roots, subscripts). |
-| `src/graph.lua` | Curves, points and number lines. |
+| `src/graph.lua` | Curves (solid or dashed), points, dashed asymptotes, open-circle holes, a fixed window, and number lines. |
 | `src/teach.lua` | Builds the 5 teach pages from a result. |
 | `src/compare.lua` | Checks a typed answer against the result. |
 | `src/state.lua` | Shared app state and settings. |
+| `src/study.lua` | Study stats: counts solves by solver, topic and ISO week (`docs/state.md`). |
 | `src/notes.lua` | Notes: saved list, folders, reader (headings, lists, bold, solver links), quick note, search, pinned. `S.openNotes(id?)` opens it, `S.pinnedNotes()` lists pinned notes, `N.home` draws the Notes subject home. |
 | `src/screens.lua` | One painter per screen, plus the touch hit areas. |
 | `src/app.lua` | Nspire event handlers, navigation, menu, save/restore. |
