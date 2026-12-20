@@ -176,8 +176,8 @@ Full guide with every command, the MCP tools and where backups are kept: [docs/s
 | 2.1 | Released | Linear regression, rounding, paper-style work, smart box hints |
 | **3.0 Link** | **Released** | solvr-link, MCP server, updates that keep your data, backup on plug-in, Inbox |
 | **3.1 Subjects and notes** | **Released** | A subject bar, notes, a document viewer, study stats, more regression types, a light theme |
-| 3.2 Science | Next | Scientific notation and sig figs, chemistry, biology, physics |
-| 3.3 Earth and computer science | Planned | Astronomy, geologic time, ecology, half-life; number bases, data units, Boolean algebra, networking |
+| **3.2 Science** | **Released** | Scientific notation and sig figs, chemistry, biology, physics |
+| 3.3 Earth and computer science | Next | Astronomy, geologic time, ecology, half-life; number bases, data units, Boolean algebra, networking |
 | 3.4 GUI and packs | Planned | A desktop app for solvr-link, subject packs, turning slides into notes |
 
 Details and ideas under consideration: [PLAN-v3.md](PLAN-v3.md).
